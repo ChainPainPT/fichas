@@ -13,8 +13,15 @@ import { STARTER_TEMPLATES } from '../utils/pt-curriculum';
 import {
   parseRawTextToExercises,
   normalizeExercises,
-  computeMultimodalSummary
+  computeMultimodalSummary,
+  extractPedagogoMetadata
 } from '../utils/parser';
+import {
+  processDocumentLocally,
+  transformRawTextLocally,
+  getClientGeminiApiKeyStatus,
+  saveClientGeminiApiKey
+} from '../services/client-document-processor';
 import { DIAGRAM_OPTIONS } from './svg-diagrams/PedagogicalSvgDiagrams';
 import { NeuroPalettePanel } from './NeuroPalettePanel';
 import {
@@ -38,7 +45,9 @@ import {
   ChevronDown,
   ChevronUp,
   Printer,
-  CheckCircle2
+  CheckCircle2,
+  KeyRound,
+  Scissors
 } from 'lucide-react';
 
 interface Props {
@@ -86,16 +95,26 @@ export const SidebarEditor: React.FC<Props> = ({
   const [isTransforming, setIsTransforming] = useState(false);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
   const [generatedSuccessMsg, setGeneratedSuccessMsg] = useState<string | null>(null);
-  const [attachedDoc, setAttachedDoc] = useState<AttachedDocumentMeta | null>({
-    name: 'EM_Casa.pdf (Sistemas do Corpo Humano • 4.º Ano)',
-    size: 1495916,
-    type: 'application/pdf',
-    extractedPreview: '2 Tabelas • 1 Ilustração Recortada • 4 Legendas • 9 Blocos',
-    pageCount: 5
-  });
+  const [attachedDoc, setAttachedDoc] = useState<AttachedDocumentMeta | null>(() =>
+    config.title?.includes('Sistemas do Corpo Humano')
+      ? {
+          name: 'EM_Casa.pdf (Sistemas do Corpo Humano • 4.º Ano)',
+          size: 1495916,
+          type: 'application/pdf',
+          extractedPreview: '2 Tabelas • 1 Ilustração Recortada • 4 Legendas • 9 Blocos',
+          pageCount: 5
+        }
+      : null
+  );
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadWarning, setUploadWarning] = useState<string | null>(null);
+  const [geminiKeyInput, setGeminiKeyInput] = useState<string>('');
+  const [geminiKeySavedMsg, setGeminiKeySavedMsg] = useState<string | null>(null);
+  const [cropPageIdx, setCropPageIdx] = useState<number>(1);
+  const [cropBox, setCropBox] = useState<[number, number, number, number]>([80, 60, 700, 940]);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string>('sistemas_corpo_humano_4ano');
+  const keyStatus = getClientGeminiApiKeyStatus();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastUploadedFileRef = useRef<File | null>(null);
@@ -112,97 +131,116 @@ export const SidebarEditor: React.FC<Props> = ({
   };
 
   // Process uploaded file (.pdf, .docx, .md, .txt, .png, .jpg)
+  const applyProcessedPayload = (file: File, result: any) => {
+    const safeExercises = normalizeExercises(result?.data?.exercises, result?.extractedText);
+    const detected = result?.data?.detectedSummary || computeMultimodalSummary(safeExercises);
+    const pages = Array.isArray(result?.data?.documentPages) ? result.data.documentPages : [];
+    setUploadWarning(typeof result?.warningNotice === 'string' && result.warningNotice ? result.warningNotice : null);
+    if (pages.length > 0) {
+      setCropPageIdx(1);
+    }
+
+    setAttachedDoc({
+      name: file.name,
+      size: file.size,
+      type: file.type || 'application/octet-stream',
+      extractedPreview: `${detected.tablesCount} Tabela(s) • ${detected.figuresCount} Ilustração/Esquema • ${safeExercises.length} Blocos`,
+      pageCount: pages.length || undefined
+    });
+
+    if (typeof result?.extractedText === 'string' && !result.extractedText.startsWith('%PDF')) {
+      setRawText(result.extractedText);
+    }
+
+    if (safeExercises.length > 0) {
+      onUpdateConfig({
+        id: `ws-${Date.now()}`,
+        title:
+          typeof result?.data?.title === 'string' && result.data.title.trim()
+            ? result.data.title.trim()
+            : file.name.replace(/\.[^.]+$/, ''),
+        subtitle:
+          typeof result?.data?.subtitle === 'string' && result.data.subtitle.trim()
+            ? result.data.subtitle.trim()
+            : config.subtitle,
+        schoolName:
+          typeof result?.data?.schoolName === 'string' && result.data.schoolName.trim()
+            ? result.data.schoolName.trim()
+            : config.schoolName,
+        grade: (result?.data?.grade as GradeLevel) || config.grade,
+        subject: (result?.data?.subject as Subject) || config.subject,
+        introBanner: result?.data?.introBanner ?? undefined,
+        selfAssessment: result?.data?.selfAssessment ?? undefined,
+        documentPages: pages,
+        detectedSummary: detected,
+        themeColor: result?.data?.recommendedTheme || config.themeColor,
+        fontSizeScale: result?.data?.recommendedFontScale || config.fontSizeScale,
+        spacingDensity: result?.data?.recommendedDensity || config.spacingDensity,
+        neuroPalette: config.neuroPalette || 'salvia_zen',
+        exercises: safeExercises
+      });
+      setGeneratedSuccessMsg(
+        `Nova Ficha Gerada: ${detected.tablesCount} Tabela(s), ${detected.figuresCount} Ilustração(ões) e ${safeExercises.length} Blocos sem cortes!`
+      );
+      const previewEl = document.getElementById('a4-preview-scroll-container');
+      if (previewEl) previewEl.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const processUploadedFile = async (file: File) => {
     lastUploadedFileRef.current = file;
     setUploadError(null);
+    setUploadWarning(null);
     setGeneratedSuccessMsg(null);
     setIsUploadingDoc(true);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('grade', config.grade);
-      formData.append('subject', config.subject);
-      formData.append('targetPages', '2');
+      let result: any = null;
+      const canUseServerApi =
+        typeof window !== 'undefined' &&
+        (window.location.protocol === 'http:' || window.location.protocol === 'https:');
 
-      const response = await fetch('/api/ai/upload-document', {
-        method: 'POST',
-        body: formData
-      });
+      if (canUseServerApi) {
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          formData.append('grade', config.grade);
+          formData.append('subject', config.subject);
+          formData.append('targetPages', '2');
 
-      if (!response.ok) {
-        throw new Error('Erro ao processar ficheiro no servidor');
+          const response = await fetch('/api/ai/upload-document', {
+            method: 'POST',
+            body: formData
+          });
+
+          if (response.ok) {
+            result = await response.json();
+          }
+        } catch {
+          // Sem servidor Node ativo (ex.: vite preview / static host): usa motor local do browser
+        }
       }
 
-      const result = await response.json();
-      const safeExercises = normalizeExercises(result?.data?.exercises, result?.extractedText);
-      const detected = result?.data?.detectedSummary || computeMultimodalSummary(safeExercises);
-      const pages = Array.isArray(result?.data?.documentPages) ? result.data.documentPages : [];
+      if (!result) {
+        result = await processDocumentLocally(file, {
+          grade: config.grade,
+          subject: config.subject,
+          targetPages: 2
+        });
+      }
 
+      applyProcessedPayload(file, result);
+    } catch (err: any) {
       setAttachedDoc({
         name: file.name,
         size: file.size,
         type: file.type || 'application/octet-stream',
-        extractedPreview: `${detected.tablesCount} Tabela(s) • ${detected.figuresCount} Ilustração/Esquema • ${safeExercises.length} Blocos`,
-        pageCount: pages.length || undefined
+        extractedPreview: 'Falha ao extrair conteúdo automaticamente'
       });
-
-      if (typeof result?.extractedText === 'string' && !result.extractedText.startsWith('%PDF')) {
-        setRawText(result.extractedText);
-      }
-
-      if (safeExercises.length > 0) {
-        onUpdateConfig({
-          title: typeof result?.data?.title === 'string' && result.data.title.trim() ? result.data.title.trim() : config.title,
-          subtitle: typeof result?.data?.subtitle === 'string' && result.data.subtitle.trim() ? result.data.subtitle.trim() : config.subtitle,
-          schoolName: typeof result?.data?.schoolName === 'string' && result.data.schoolName.trim() ? result.data.schoolName.trim() : config.schoolName,
-          grade: (result?.data?.grade as GradeLevel) || config.grade,
-          subject: (result?.data?.subject as Subject) || config.subject,
-          introBanner: result?.data?.introBanner ?? config.introBanner,
-          selfAssessment: result?.data?.selfAssessment ?? config.selfAssessment,
-          documentPages: pages.length > 0 ? pages : config.documentPages,
-          detectedSummary: detected,
-          themeColor: result?.data?.recommendedTheme || config.themeColor,
-          fontSizeScale: result?.data?.recommendedFontScale || config.fontSizeScale,
-          spacingDensity: result?.data?.recommendedDensity || config.spacingDensity,
-          neuroPalette: config.neuroPalette || 'salvia_zen',
-          exercises: safeExercises
-        });
-        setGeneratedSuccessMsg(
-          `Nova Ficha Gerada: ${detected.tablesCount} Tabela(s), ${detected.figuresCount} Ilustração(ões) e ${safeExercises.length} Blocos sem cortes!`
-        );
-        const previewEl = document.getElementById('a4-preview-scroll-container');
-        if (previewEl) previewEl.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    } catch {
-      // Fallback for offline text/markdown files
-      try {
-        if (file.name.toLowerCase().endsWith('.pdf')) {
-          // Use built-in EM_Casa template if offline PDF upload fails
-          const tpl = STARTER_TEMPLATES.sistemas_corpo_humano_4ano;
-          onUpdateConfig({ ...tpl, id: `ws-${Date.now()}` });
-          setAttachedDoc({
-            name: file.name,
-            size: file.size,
-            type: 'application/pdf',
-            extractedPreview: '2 Tabelas • 1 Ilustração Recortada • 9 Blocos',
-            pageCount: 5
-          });
-        } else {
-          const text = await file.text();
-          setRawText(text);
-          const parsed = normalizeExercises(parseRawTextToExercises(text), text);
-          if (parsed.length > 0) {
-            onUpdateConfig({
-              title: file.name.replace(/\.[^.]+$/, ''),
-              detectedSummary: computeMultimodalSummary(parsed),
-              exercises: parsed
-            });
-          }
-        }
-      } catch {
-        setUploadError('Não foi possível ler o ficheiro. Tenta PDF, DOCX, MD, TXT ou Imagem.');
-      }
+      setUploadError(
+        err?.message ||
+          'Não foi possível processar o ficheiro. Tenta PDF, DOCX, MD, TXT ou Imagem.'
+      );
     } finally {
       setIsUploadingDoc(false);
     }
@@ -233,47 +271,161 @@ export const SidebarEditor: React.FC<Props> = ({
     setIsTransforming(true);
 
     try {
-      const response = await fetch('/api/ai/transform', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rawText,
-          grade: config.grade,
-          subject: config.subject,
-          targetPages: 2
-        })
-      });
+      const canUseServerApi =
+        typeof window !== 'undefined' &&
+        (window.location.protocol === 'http:' || window.location.protocol === 'https:');
 
-      if (!response.ok) {
-        throw new Error('Falha no pedido ao servidor');
+      if (canUseServerApi) {
+        try {
+          const response = await fetch('/api/ai/transform', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              rawText,
+              grade: config.grade,
+              subject: config.subject,
+              targetPages: 2
+            })
+          });
+
+          if (response.ok) {
+            const result = await response.json();
+            const safeExercises = normalizeExercises(result?.data?.exercises, rawText);
+            if (safeExercises.length > 0) {
+              onUpdateConfig({
+                id: `ws-${Date.now()}`,
+                title:
+                  typeof result?.data?.title === 'string' && result.data.title.trim()
+                    ? result.data.title.trim()
+                    : config.title,
+                subtitle:
+                  typeof result?.data?.subtitle === 'string' && result.data.subtitle.trim()
+                    ? result.data.subtitle.trim()
+                    : config.subtitle,
+                detectedSummary: computeMultimodalSummary(safeExercises),
+                themeColor: result?.data?.recommendedTheme || config.themeColor,
+                fontSizeScale: result?.data?.recommendedFontScale || config.fontSizeScale,
+                spacingDensity: result?.data?.recommendedDensity || config.spacingDensity,
+                exercises: safeExercises
+              });
+              setActiveTab('exercises');
+              return;
+            }
+          }
+        } catch {
+          // Segue para motor local Gemini / determinístico
+        }
       }
 
-      const result = await response.json();
-      const safeExercises = normalizeExercises(result?.data?.exercises, rawText);
-      if (safeExercises.length > 0) {
+      const localResult = await transformRawTextLocally(rawText, config.grade, config.subject, 2);
+      if (localResult.exercises.length > 0) {
         onUpdateConfig({
-          title: typeof result?.data?.title === 'string' && result.data.title.trim() ? result.data.title.trim() : config.title,
-          subtitle: typeof result?.data?.subtitle === 'string' && result.data.subtitle.trim() ? result.data.subtitle.trim() : config.subtitle,
-          detectedSummary: computeMultimodalSummary(safeExercises),
-          themeColor: result?.data?.recommendedTheme || config.themeColor,
-          fontSizeScale: result?.data?.recommendedFontScale || config.fontSizeScale,
-          spacingDensity: result?.data?.recommendedDensity || config.spacingDensity,
-          exercises: safeExercises
-        });
-        setActiveTab('exercises');
-      }
-    } catch (err) {
-      console.warn('Fallback para parser determinístico offline:', err);
-      const parsed = normalizeExercises(parseRawTextToExercises(rawText), rawText);
-      if (parsed.length > 0) {
-        onUpdateConfig({
-          detectedSummary: computeMultimodalSummary(parsed),
-          exercises: parsed
+          id: `ws-${Date.now()}`,
+          title: localResult.title || config.title,
+          subtitle: localResult.subtitle || config.subtitle,
+          detectedSummary: computeMultimodalSummary(localResult.exercises),
+          themeColor: localResult.themeColor || config.themeColor,
+          fontSizeScale: localResult.fontSizeScale || config.fontSizeScale,
+          spacingDensity: localResult.spacingDensity || config.spacingDensity,
+          exercises: localResult.exercises
         });
         setActiveTab('exercises');
       }
     } finally {
       setIsTransforming(false);
+    }
+  };
+
+  const handlePasteFromPedagogo = async () => {
+    try {
+      let text = '';
+      let savedPayload: {
+        title?: string;
+        subtitle?: string;
+        introBanner?: string;
+        subject?: string;
+        grade?: string;
+        markdown?: string;
+      } | null = null;
+
+      const saved = localStorage.getItem('fichacriativa_pedagogo_transfer');
+      if (saved) {
+        try {
+          const p = JSON.parse(saved);
+          if (p?.markdown) {
+            savedPayload = p;
+            text = p.markdown;
+          }
+        } catch (_) {}
+      }
+      if (!text && navigator.clipboard) {
+        try {
+          text = await navigator.clipboard.readText();
+        } catch (_) {}
+      }
+
+      if (!text || !text.trim()) {
+        setUploadError('Nenhum texto encontrado na área de transferência. Clica em "Estúdio Fichas" no Pedagogo primeiro.');
+        return;
+      }
+
+      setRawText(text);
+      const parsed = normalizeExercises(parseRawTextToExercises(text), text);
+      if (parsed.length > 0) {
+        const meta = extractPedagogoMetadata(text);
+        const norm = (v?: string) =>
+          (v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const inferSubj = (raw?: string): Subject | undefined => {
+          const s = norm(raw);
+          if (s.includes('mat')) return 'Matemática';
+          if (s.includes('port')) return 'Português';
+          if (s.includes('estudo') || s.includes('meio')) return 'Estudo do Meio';
+          if (s.includes('ingl')) return 'Inglês';
+          return undefined;
+        };
+        const inferGr = (raw?: string): GradeLevel | undefined => {
+          const g = norm(raw);
+          if (/\b1\s*[º°]?\s*ano\b|\b1\s*[º°]/.test(g)) return '1º Ano';
+          if (/\b2\s*[º°]?\s*ano\b|\b2\s*[º°]/.test(g)) return '2º Ano';
+          if (/\b3\s*[º°]?\s*ano\b|\b3\s*[º°]/.test(g)) return '3º Ano';
+          if (/\b4\s*[º°]?\s*ano\b|\b4\s*[º°]/.test(g)) return '4º Ano';
+          return undefined;
+        };
+        const cleanTitle =
+          savedPayload?.title && !savedPayload.title.includes('...')
+            ? savedPayload.title.trim()
+            : undefined;
+        const resolvedTitle = cleanTitle || meta.title || 'Ficha de Trabalho';
+
+        setUploadError(null);
+        setAttachedDoc(null);
+        onUpdateConfig({
+          id: `ws-pedagogo-${Date.now()}`,
+          title: resolvedTitle,
+          subject:
+            inferSubj(savedPayload?.subject) ||
+            inferSubj(cleanTitle) ||
+            meta.subject ||
+            config.subject,
+          grade:
+            inferGr(savedPayload?.grade) ||
+            inferGr(cleanTitle) ||
+            meta.grade ||
+            config.grade,
+          term: 'Turma 41 • 1.º Ciclo',
+          subtitle: (savedPayload?.subtitle ?? meta.subtitle ?? '').trim() || undefined,
+          introBanner: (savedPayload?.introBanner ?? meta.introBanner ?? '').trim() || undefined,
+          documentPages: [],
+          detectedSummary: computeMultimodalSummary(parsed),
+          exercises: parsed
+        });
+        setGeneratedSuccessMsg(`Ficha do Pedagogo carregada com sucesso (${parsed.length} exercícios formatados em A4)!`);
+        setTimeout(() => setGeneratedSuccessMsg(null), 4000);
+      } else {
+        setUploadError('Não foi possível estruturar os exercícios a partir do texto.');
+      }
+    } catch {
+      setUploadError('Não foi possível colar o texto.');
     }
   };
 
@@ -448,14 +600,14 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                   <span>Anexar Ficha / Documento Original:</span>
                 </label>
                 <span className="text-[10px] font-semibold text-slate-500">
-                  PDF • Word (.docx) • MD • Foto
+                  PDF • Word • HTML • MD • Foto
                 </span>
               </div>
 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.docx,.doc,.md,.txt,.png,.jpg,.jpeg,.webp"
+                accept=".pdf,.docx,.doc,.html,.htm,.md,.txt,.png,.jpg,.jpeg,.webp"
                 onChange={handleFileChange}
                 className="hidden"
                 id="worksheet-file-upload"
@@ -505,9 +657,34 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                 )}
               </div>
 
+              {/* Botão de Importação Direta 1-Clique do Pedagogo.ai */}
+              <button
+                type="button"
+                onClick={handlePasteFromPedagogo}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 text-purple-800 border border-purple-200/90 rounded-xl text-xs font-bold transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+                title="Lê a ficha copiada do Pedagogo.ai e gera a paginação A4 instantaneamente"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                <span>Colar Ficha do Pedagogo (1-Clique)</span>
+              </button>
+
               {uploadError && (
                 <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
                   {uploadError}
+                </div>
+              )}
+
+              {uploadWarning && (
+                <div className="text-xs text-amber-950 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 space-y-1.5">
+                  <div>{uploadWarning}</div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-amber-400 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    <span>Configurar / Verificar Chave Gemini</span>
+                  </button>
                 </div>
               )}
 
@@ -619,18 +796,22 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                 </div>
               </div>
 
-              {/* Miniaturas das Páginas Renderizadas do PDF Original */}
+              {/* Miniaturas das Páginas Renderizadas do PDF Original + Recorte Interativo */}
               {documentPages.length > 0 && (
-                <div className="space-y-1 pt-1">
+                <div className="space-y-2 pt-1">
                   <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     Páginas do PDF Original Analisadas ({documentPages.length} págs):
                   </div>
                   <div className="flex items-center gap-2 overflow-x-auto pb-1">
                     {documentPages.map((pageUrl, idx) => (
-                      <div
+                      <button
+                        type="button"
                         key={idx}
-                        className="relative flex-shrink-0 w-14 h-20 rounded border border-slate-300 bg-white overflow-hidden shadow-2xs"
-                        title={`Página ${idx + 1} do PDF original`}
+                        onClick={() => setCropPageIdx(idx + 1)}
+                        className={`relative flex-shrink-0 w-14 h-20 rounded border overflow-hidden shadow-2xs cursor-pointer transition-all ${
+                          cropPageIdx === idx + 1 ? 'border-[#1E3A8A] ring-2 ring-blue-300' : 'border-slate-300 bg-white'
+                        }`}
+                        title={`Selecionar Página ${idx + 1} para recorte visual`}
                       >
                         <img
                           src={pageUrl}
@@ -640,14 +821,73 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                         <span className="absolute bottom-0.5 right-0.5 px-1 py-0.2 bg-slate-900/80 text-white text-[9px] font-bold rounded">
                           P.{idx + 1}
                         </span>
-                      </div>
+                      </button>
                     ))}
+                  </div>
+
+                  {/* Recorte Interativo Sem API */}
+                  <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-800">
+                      <span className="flex items-center gap-1">
+                        <Scissors className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                        <span>Recortar Figura (Pág. {cropPageIdx})</span>
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" onClick={() => setCropBox([30, 30, 970, 970])} className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] cursor-pointer">Inteira</button>
+                        <button type="button" onClick={() => setCropBox([60, 40, 480, 960])} className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] cursor-pointer">Topo</button>
+                        <button type="button" onClick={() => setCropBox([250, 40, 720, 960])} className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] cursor-pointer">Centro</button>
+                        <button type="button" onClick={() => setCropBox([480, 40, 950, 960])} className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] cursor-pointer">Fundo</button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-600">
+                      <label className="flex flex-col">
+                        <span>Topo ({Math.round(cropBox[0] / 10)}%)</span>
+                        <input type="range" min={0} max={800} step={20} value={cropBox[0]} onChange={(e) => setCropBox([Math.min(Number(e.target.value), cropBox[2] - 80), cropBox[1], cropBox[2], cropBox[3]])} />
+                      </label>
+                      <label className="flex flex-col">
+                        <span>Base ({Math.round(cropBox[2] / 10)}%)</span>
+                        <input type="range" min={120} max={1000} step={20} value={cropBox[2]} onChange={(e) => setCropBox([cropBox[0], cropBox[1], Math.max(Number(e.target.value), cropBox[0] + 80), cropBox[3]])} />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newEx: Exercise = {
+                          id: `ex-crop-${Date.now()}`,
+                          number: `${config.exercises.length + 1}`,
+                          title: `Observa o esquema recortado da página ${cropPageIdx} e responde`,
+                          type: 'visual_observation',
+                          content: {
+                            figureCrop: {
+                              pageIndex: cropPageIdx,
+                              box2d: [...cropBox] as [number, number, number, number],
+                              caption: `Figura recortada (Pág. ${cropPageIdx})`
+                            },
+                            observationHeading: 'Registo / Resposta:',
+                            responseLinesCount: 3
+                          }
+                        };
+                        onUpdateConfig({ exercises: [...config.exercises, newEx] });
+                        setGeneratedSuccessMsg(`Figura da Página ${cropPageIdx} inserida na ficha!`);
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-300 text-[#1E3A8A] text-[11px] font-bold cursor-pointer"
+                    >
+                      + Inserir Figura Recortada na Ficha
+                    </button>
                   </div>
                 </div>
               )}
 
               <div className="text-[11px] text-slate-600 bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-2 leading-snug">
-                <strong className="text-emerald-900">Correção Anti-Quebra Aplicada:</strong> Na tua ficha original, a <strong>Questão 3 (Tabela)</strong> e o <strong>Grupo IV</strong> ficavam partidos a meio entre páginas. Aqui cada tabela, legenda e ilustração fica 100% unida!
+                {config.title?.includes('Sistemas do Corpo Humano') ? (
+                  <>
+                    <strong className="text-emerald-900">Correção Anti-Quebra Aplicada:</strong> Na tua ficha original, a <strong>Questão 3 (Tabela)</strong> e o <strong>Grupo IV</strong> ficavam partidos a meio entre páginas. Aqui cada tabela, legenda e ilustração fica 100% unida!
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-emerald-900">Correção Anti-Quebra Aplicada:</strong> Cada tabela, diagrama, legenda e bloco de resposta é mantido íntegro dentro das margens A4 sem cortes entre páginas.
+                  </>
+                )}
               </div>
             </div>
 
@@ -1007,6 +1247,34 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                 />
                 <span>Incluir Rúbrica DUA (N1 · N2 · N3) no cabeçalho</span>
               </label>
+
+              <div className="pt-1">
+                <span className="block text-[11px] font-bold text-slate-600 mb-1">Estilo Visual dos Cartões:</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ cardStyle: 'tabbed' })}
+                    className={`p-1.5 border text-xs rounded-lg cursor-pointer ${
+                      (config.cardStyle || 'tabbed') === 'tabbed'
+                        ? 'border-[#1E3A8A] bg-blue-50 font-bold text-[#1E3A8A]'
+                        : 'border-slate-200'
+                    }`}
+                  >
+                    Cartões com Aba
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ cardStyle: 'classic' })}
+                    className={`p-1.5 border text-xs rounded-lg cursor-pointer ${
+                      config.cardStyle === 'classic'
+                        ? 'border-[#1E3A8A] bg-blue-50 font-bold text-[#1E3A8A]'
+                        : 'border-slate-200'
+                    }`}
+                  >
+                    Clássico DGE
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Tamanho da Letra */}
@@ -1043,6 +1311,44 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
                   1º/2º (15pt)
                 </button>
               </div>
+            </div>
+
+            {/* Chave API Gemini (Persistência local + Fallback transparente) */}
+            <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  <span>Chave API Gemini (OCR &amp; IA):</span>
+                </label>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${keyStatus.hasKey ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                  {keyStatus.hasKey ? `Ativa (${keyStatus.masked})` : 'Em falta'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="password"
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  placeholder="Cola aqui uma chave AIza... (opcional)"
+                  className="flex-1 text-xs p-2 border border-slate-300 rounded-lg bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!geminiKeyInput.trim()) return;
+                    saveClientGeminiApiKey(geminiKeyInput);
+                    setGeminiKeyInput('');
+                    setGeminiKeySavedMsg('Chave guardada no navegador!');
+                    setTimeout(() => setGeminiKeySavedMsg(null), 3000);
+                  }}
+                  className="px-2.5 py-2 bg-[#1E3A8A] text-white text-xs font-bold rounded-lg cursor-pointer"
+                >
+                  Guardar
+                </button>
+              </div>
+              {geminiKeySavedMsg && (
+                <div className="text-[11px] font-bold text-emerald-700">{geminiKeySavedMsg}</div>
+              )}
             </div>
 
             {/* Cabeçalho */}

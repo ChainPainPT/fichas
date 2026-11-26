@@ -15,9 +15,11 @@ import { VisualObservationView } from './VisualObservationView';
 import { WordDiscriminationView } from './WordDiscriminationView';
 import { CodeMatchingView } from './CodeMatchingView';
 import { CroppedPdfFigure } from './CroppedPdfFigure';
-import { PedagogicalSvgDiagrams } from '../svg-diagrams/PedagogicalSvgDiagrams';
+import { PedagogicalSvgDiagrams, DIAGRAM_OPTIONS } from '../svg-diagrams/PedagogicalSvgDiagrams';
+import { formatExerciseBadgeNumber } from '../../utils/editorial-clean';
 import { renderWithHighlightedVerbs } from '../../utils/typography-enhancer';
-import { ArrowUp, ArrowDown, Trash2, Edit3, Scissors, SplitSquareVertical, Lightbulb } from 'lucide-react';
+import { speakPortugueseText } from '../../utils/speech-tts';
+import { ArrowUp, ArrowDown, Trash2, Edit3, Scissors, SplitSquareVertical, Lightbulb, Volume2, Dna } from 'lucide-react';
 
 interface Props {
   exercise: Exercise;
@@ -29,12 +31,17 @@ interface Props {
   accommodationProfile?: AccommodationProfile;
   highlightActionVerbs?: boolean;
   documentPages?: string[];
+  isEditMode?: boolean;
+  showSolutions?: boolean;
+  cardStyle?: 'classic' | 'tabbed';
+  onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
   onEdit?: (exercise: Exercise) => void;
   onDelete?: (id: string) => void;
   onMoveUp?: (index: number) => void;
   onMoveDown?: (index: number) => void;
   onTogglePageBreak?: (id: string) => void;
   onChangeDiagram?: (id: string, diagram: VisualDiagramType) => void;
+  onDifferentiateDua?: (exercise: Exercise) => void;
 }
 
 export const ExerciseRenderer: React.FC<Props> = ({
@@ -47,12 +54,17 @@ export const ExerciseRenderer: React.FC<Props> = ({
   accommodationProfile = 'standard',
   highlightActionVerbs = true,
   documentPages = [],
+  isEditMode = false,
+  showSolutions = false,
+  cardStyle = 'tabbed',
+  onUpdateExercise,
   onEdit,
   onDelete,
   onMoveUp,
   onMoveDown,
   onTogglePageBreak,
-  onChangeDiagram
+  onChangeDiagram,
+  onDifferentiateDua
 }) => {
   const fontSizeClass =
     fontSizeScale === 'sm' ? 'text-[14.5px]' :
@@ -82,10 +94,16 @@ export const ExerciseRenderer: React.FC<Props> = ({
   const safeTitle = typeof exercise?.title === 'string' ? exercise.title : `Exercício ${exercise?.number || index + 1}`;
   const content = exercise?.content || {};
 
+  const isTabbed = cardStyle === 'tabbed';
+
   return (
     <div
       data-no-break="true"
-      className={`exercise-card exercise-avoid-break relative group border-[1.5px] rounded-xl p-4 sm:p-5 transition-all duration-150 print:border-slate-800 print:shadow-none print:p-3.5 print:rounded-lg ${
+      className={`exercise-card exercise-avoid-break relative group transition-all duration-150 print:border-slate-800 print:shadow-none ${
+        isTabbed
+          ? 'exercise-card-tabbed p-3.5 sm:p-4 print:p-3'
+          : 'border-[1.5px] rounded-xl p-3.5 sm:p-4 print:p-2.5 print:my-1.5 print:rounded-lg'
+      } ${
         exercise.forcePageBreakBefore ? 'force-page-break' : ''
       } ${accommodationProfile === 'dyslexia' ? 'tracking-[0.07em] leading-[1.75]' : ''}`}
     >
@@ -125,28 +143,90 @@ export const ExerciseRenderer: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Cabeçalho do Exercício: Etiqueta de Grupo (GRUPO I..IV), Número, Enunciado, Domínio e Cotação */}
-      <div className="flex items-start justify-between gap-3 mb-3.5 pb-2 border-b border-slate-200/80 print:border-slate-300">
-        <div className="flex items-baseline gap-2.5 flex-1">
-          {exercise.groupLabel ? (
-            <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full font-extrabold text-xs uppercase tracking-wider flex-shrink-0 ${badgeClass} print:bg-slate-900 print:text-white`}>
-              {exercise.groupLabel}
-            </span>
+      {/* Cabeçalho do Exercício: Aba Flutuante (tabbed) ou Etiqueta Clássica + Metadados */}
+      <div className={`flex items-start justify-between gap-3 ${
+        isTabbed ? 'mb-2.5 pb-1' : 'mb-3.5 pb-2 border-b border-slate-200/80 print:border-slate-300'
+      }`}>
+        <div className="flex items-center gap-2 flex-1 min-w-0 flex-wrap">
+          {isTabbed ? (
+            <div className="sec-head">
+              <span className="step-num">
+                {exercise.groupLabel ? exercise.groupLabel.replace(/GRUPO\s+/i, 'G') : formatExerciseBadgeNumber(exercise.number, index)}
+              </span>
+              <h3
+                contentEditable={isEditMode}
+                suppressContentEditableWarning
+                onBlur={(e) => onUpdateExercise && onUpdateExercise(exercise.id, { title: e.currentTarget.innerText })}
+                className={`font-extrabold text-[13.5px] sm:text-[14px] leading-tight truncate ${
+                  isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 -mx-1 cursor-text' : ''
+                }`}
+              >
+                {isEditMode ? safeTitle : renderWithHighlightedVerbs(safeTitle, highlightActionVerbs)}
+              </h3>
+            </div>
           ) : (
-            <span className={`inline-flex items-center justify-center min-w-[30px] h-7 px-2 rounded-md font-bold text-sm tracking-wide flex-shrink-0 ${badgeClass} print:bg-slate-900 print:text-white`}>
-              {exercise.number}
-            </span>
+            <>
+              {exercise.groupLabel ? (
+                <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full font-extrabold text-xs uppercase tracking-wider flex-shrink-0 ${badgeClass} print:bg-slate-900 print:text-white`}>
+                  {exercise.groupLabel}
+                </span>
+              ) : (
+                <span className="step-num">
+                  {formatExerciseBadgeNumber(exercise.number, index)}
+                </span>
+              )}
+              <h3
+                contentEditable={isEditMode}
+                suppressContentEditableWarning
+                onBlur={(e) => onUpdateExercise && onUpdateExercise(exercise.id, { title: e.currentTarget.innerText })}
+                className={`font-bold zorzi-typography ${titleSizeClass} ${
+                  isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 -mx-1 cursor-text' : ''
+                }`}
+              >
+                {isEditMode ? safeTitle : renderWithHighlightedVerbs(safeTitle, highlightActionVerbs)}
+              </h3>
+            </>
           )}
-          <h3 className={`font-bold zorzi-typography ${titleSizeClass}`}>
-            {renderWithHighlightedVerbs(safeTitle, highlightActionVerbs)}
-          </h3>
+
+          {/* Leitor TTS Nativo pt-PT para Quadro Interativo / Apoio DUA */}
+          <button
+            type="button"
+            onClick={() => {
+              const textToRead = `${exercise.number} ${safeTitle}. ${content.contextText || ''} ${content.question || content.problemPrompt || content.readingText || ''}`;
+              speakPortugueseText(textToRead);
+            }}
+            title="Ouvir enunciado lido em voz alta (Voz pt-PT para Projeção / Apoio DUA e PLNM)"
+            className="no-print p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+          >
+            <Volume2 className="w-4 h-4" />
+          </button>
+
+          {/* Diferenciador Pedagógico DUA (N1 / N2 / N3) com IA */}
+          {onDifferentiateDua && (
+            <button
+              type="button"
+              onClick={() => onDifferentiateDua(exercise)}
+              title="Diferenciar este exercício com IA nos 3 patamares DUA: N1 (Apoio), N2 (Consolidação) e N3 (Desafio)"
+              className="no-print px-1.5 py-0.5 text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md cursor-pointer transition-colors flex items-center gap-1 text-[11px] font-extrabold"
+            >
+              <Dna className="w-3.5 h-3.5" />
+              <span>DUA</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {/* Etiqueta de Domínio Científico / Pedagógico (ex: Compreensão Científica, Organização de Dados) */}
-          {exercise.domainTag && (
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md border neuro-surface-box whitespace-nowrap print:border-slate-700 print:text-black">
-              {exercise.domainTag}
+          {(exercise.domainTag || isEditMode) && (
+            <span
+              contentEditable={isEditMode}
+              suppressContentEditableWarning
+              onBlur={(e) => onUpdateExercise && onUpdateExercise(exercise.id, { domainTag: e.currentTarget.innerText })}
+              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border neuro-surface-box whitespace-nowrap print:border-slate-700 print:text-black ${
+                isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded cursor-text' : ''
+              }`}
+            >
+              {exercise.domainTag || (isEditMode ? 'Domínio' : '')}
             </span>
           )}
 
@@ -158,9 +238,16 @@ export const ExerciseRenderer: React.FC<Props> = ({
           )}
 
           {/* Cotação do Exercício */}
-          {exercise.points && (
-            <span className="text-xs font-bold px-2 py-0.5 rounded border neuro-surface-box whitespace-nowrap">
-              {exercise.points}
+          {(exercise.points || isEditMode) && (
+            <span
+              contentEditable={isEditMode}
+              suppressContentEditableWarning
+              onBlur={(e) => onUpdateExercise && onUpdateExercise(exercise.id, { points: e.currentTarget.innerText })}
+              className={`text-xs font-bold px-2 py-0.5 rounded border neuro-surface-box whitespace-nowrap ${
+                isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded cursor-text' : ''
+              }`}
+            >
+              {exercise.points || (isEditMode ? '0 pts' : '')}
             </span>
           )}
         </div>
@@ -173,17 +260,13 @@ export const ExerciseRenderer: React.FC<Props> = ({
               onChange={(e) => onChangeDiagram(exercise.id, e.target.value as VisualDiagramType)}
               title="Inserir Esquema Vetorial SVG / Thinking Map neste exercício"
               aria-label={`Esquema visual do exercício ${exercise.number}`}
-              className="text-[11px] font-semibold border border-slate-300 rounded px-1.5 py-0.5 bg-white text-slate-700 hover:border-[#1E3A8A] cursor-pointer"
+              className="text-[11px] font-semibold border border-slate-300 rounded px-1.5 py-0.5 bg-white text-slate-700 hover:border-[#1E3A8A] cursor-pointer max-w-[180px]"
             >
-              <option value="none">+ Esquema SVG</option>
-              <option value="bar_model">📊 Bar Model C.R.A.</option>
-              <option value="mab_blocks">🧱 Blocos MAB (C-D-U)</option>
-              <option value="number_line">📏 Reta Numérica</option>
-              <option value="fraction_bars">🍕 Barras de Frações</option>
-              <option value="analog_clock">🕒 Relógio Analógico</option>
-              <option value="thinking_map_bubble">💭 Mapa de Bolhas</option>
-              <option value="thinking_map_flow">➡️ Mapa de Sequência</option>
-              <option value="thinking_map_tree">🌳 Mapa de Árvore</option>
+              {DIAGRAM_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.value === 'none' ? '+ Esquema SVG' : opt.label}
+                </option>
+              ))}
             </select>
           )}
           {onMoveUp && index > 0 && (
@@ -273,40 +356,91 @@ export const ExerciseRenderer: React.FC<Props> = ({
       {/* Conteúdo Específico por Tipo de Exercício */}
       <div className="pl-1 sm:pl-2">
         {exercise.type === 'text_comprehension' && (
-          <TextComprehensionView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <TextComprehensionView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'math_problem' && (
-          <MathProblemView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <MathProblemView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'math_calculation' && (
           <MathCalculationView exercise={exercise} fontSizeClass={fontSizeClass} grade={grade} />
         )}
         {exercise.type === 'matching' && (
-          <MatchingView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <MatchingView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'fill_blank' && (
-          <FillBlankView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <FillBlankView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            showSolutions={showSolutions}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'true_false' && (
-          <TrueFalseView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <TrueFalseView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            showSolutions={showSolutions}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'multiple_choice' && (
-          <MultipleChoiceView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <MultipleChoiceView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            showSolutions={showSolutions}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'calligraphy' && (
-          <CalligraphyView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <CalligraphyView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'drawing_creative' && (
-          <DrawingCreativeView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <DrawingCreativeView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'table_activity' && (
-          <TableActivityView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <TableActivityView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            showSolutions={showSolutions}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
         {exercise.type === 'visual_observation' && (
           <VisualObservationView
             exercise={exercise}
             fontSizeClass={fontSizeClass}
             documentPages={documentPages}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
           />
         )}
         {exercise.type === 'word_discrimination' && (
@@ -316,7 +450,12 @@ export const ExerciseRenderer: React.FC<Props> = ({
           <CodeMatchingView exercise={exercise} fontSizeClass={fontSizeClass} />
         )}
         {(exercise.type === 'free_response' || exercise.type === 'ordering_sequence') && (
-          <FreeResponseView exercise={exercise} fontSizeClass={fontSizeClass} />
+          <FreeResponseView
+            exercise={exercise}
+            fontSizeClass={fontSizeClass}
+            isEditMode={isEditMode}
+            onUpdateExercise={onUpdateExercise}
+          />
         )}
       </div>
     </div>

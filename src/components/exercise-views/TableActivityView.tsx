@@ -1,9 +1,13 @@
 import React from 'react';
 import { Exercise } from '../../types/worksheet';
+import { Plus, Minus } from 'lucide-react';
 
 interface Props {
   exercise: Exercise;
   fontSizeClass: string;
+  isEditMode?: boolean;
+  showSolutions?: boolean;
+  onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
 }
 
 /**
@@ -11,7 +15,13 @@ interface Props {
  * e Caixas de Respostas (ex: Questão 3 e Grupo I da Ficha de Estudo do Meio).
  * Mantém a legenda e a tabela unidas na mesma folha A4 (break-inside: avoid).
  */
-export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) => {
+export const TableActivityView: React.FC<Props> = ({
+  exercise,
+  fontSizeClass,
+  isEditMode = false,
+  showSolutions = false,
+  onUpdateExercise
+}) => {
   const content = exercise?.content || {};
   const legendBox = content.legendBox;
   const table = content.structuredTable || {
@@ -27,6 +37,65 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
   const answerCards = Array.isArray(content.answerCards) ? content.answerCards : [];
   const sideBySide = Boolean(content.sideBySideLegendAndTable && legendBox);
 
+  const handleUpdateContent = (updates: any) => {
+    if (!onUpdateExercise) return;
+    onUpdateExercise(exercise.id, {
+      content: {
+        ...content,
+        ...updates
+      }
+    });
+  };
+
+  const handleHeaderBlur = (idx: number, newText: string) => {
+    const newHeaders = [...(table.headers || [])];
+    newHeaders[idx] = newText.trim() || newHeaders[idx];
+    handleUpdateContent({
+      structuredTable: {
+        ...table,
+        headers: newHeaders
+      }
+    });
+  };
+
+  const handleCellBlur = (rIdx: number, cIdx: number, newText: string) => {
+    const newRows = (table.rows || []).map((row, r) => {
+      const rowArr = Array.isArray(row) ? [...row] : [String(row)];
+      if (r === rIdx) {
+        rowArr[cIdx] = newText.trim();
+      }
+      return rowArr;
+    });
+    handleUpdateContent({
+      structuredTable: {
+        ...table,
+        rows: newRows
+      }
+    });
+  };
+
+  const handleAddRow = () => {
+    const emptyRow = (table.headers || []).map((_, i) => (i === 0 ? 'Novo Item' : ''));
+    const newRows = [...(table.rows || []), emptyRow];
+    handleUpdateContent({
+      structuredTable: {
+        ...table,
+        rows: newRows
+      }
+    });
+  };
+
+  const handleRemoveRow = () => {
+    if ((table.rows || []).length <= 1) return;
+    const newRows = (table.rows || []).slice(0, -1);
+    handleUpdateContent({
+      structuredTable: {
+        ...table,
+        rows: newRows
+      }
+    });
+  };
+
   const renderLegendBox = () => {
     if (!legendBox) return null;
     const hasItems = Array.isArray(legendBox.items) && legendBox.items.length > 0;
@@ -36,7 +105,18 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
     return (
       <div className="rounded-xl border-[1.5px] neuro-surface-box p-3.5 space-y-2.5 print:bg-white print:border-slate-800">
         {legendBox.title && (
-          <div className="text-xs font-extrabold uppercase tracking-wider neuro-accent-text border-b pb-1.5 print:text-black print:border-slate-400">
+          <div
+            contentEditable={isEditMode}
+            suppressContentEditableWarning
+            onBlur={(e) => {
+              handleUpdateContent({
+                legendBox: { ...legendBox, title: e.currentTarget.innerText }
+              });
+            }}
+            className={`text-xs font-extrabold uppercase tracking-wider neuro-accent-text border-b pb-1.5 print:text-black print:border-slate-400 ${
+              isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded cursor-text' : ''
+            }`}
+          >
             📌 {legendBox.title}
           </div>
         )}
@@ -44,7 +124,21 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
         {hasItems && (
           <ul className="space-y-1.5 text-[13.5px] leading-snug">
             {legendBox.items!.map((item, idx) => (
-              <li key={idx} className="font-medium text-slate-800 print:text-black">
+              <li
+                key={idx}
+                contentEditable={isEditMode}
+                suppressContentEditableWarning
+                onBlur={(e) => {
+                  const newItems = [...legendBox.items!];
+                  newItems[idx] = e.currentTarget.innerText;
+                  handleUpdateContent({
+                    legendBox: { ...legendBox, items: newItems }
+                  });
+                }}
+                className={`font-medium text-slate-800 print:text-black ${
+                  isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 cursor-text' : ''
+                }`}
+              >
                 {String(item)}
               </li>
             ))}
@@ -62,7 +156,18 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
               {legendBox.badges!.map((badge, bIdx) => (
                 <span
                   key={bIdx}
-                  className="px-3 py-1 rounded-lg border-[1.5px] font-bold text-xs neuro-soft-chip print:bg-white print:border-slate-800 print:text-black"
+                  contentEditable={isEditMode}
+                  suppressContentEditableWarning
+                  onBlur={(e) => {
+                    const newBadges = [...legendBox.badges!];
+                    newBadges[bIdx] = e.currentTarget.innerText;
+                    handleUpdateContent({
+                      legendBox: { ...legendBox, badges: newBadges }
+                    });
+                  }}
+                  className={`px-3 py-1 rounded-lg border-[1.5px] font-bold text-xs neuro-soft-chip print:bg-white print:border-slate-800 print:text-black ${
+                    isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 cursor-text' : ''
+                  }`}
                 >
                   {String(badge)}
                 </span>
@@ -75,16 +180,34 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
   };
 
   const renderTable = () => (
-    <div className="overflow-hidden rounded-xl border-[1.5px] border-slate-400 print:border-slate-900 bg-white">
-      <table className="w-full border-collapse text-left">
+    <div className="table-activity-container overflow-hidden shadow-2xs">
+      <table className="pill-table table-fixed border-collapse text-left" style={{ tableLayout: 'fixed', width: '100%' }}>
+        {/* CRÍTICO: Definição Estrita de Largura de Colunas via colgroup (Indestrutível na Impressão) */}
+        <colgroup>
+          {(table.headers || []).length === 3 ? (
+            <>
+              <col style={{ width: '38%' }} />
+              <col style={{ width: '31%' }} />
+              <col style={{ width: '31%' }} />
+            </>
+          ) : (
+            (table.headers || []).map((_, i) => (
+              <col key={i} style={{ width: `${100 / Math.max(table.headers.length, 1)}%` }} />
+            ))
+          )}
+        </colgroup>
+
         <thead>
-          <tr className="neuro-surface-box border-b-[1.5px] border-slate-400 print:bg-slate-100 print:border-slate-900">
+          <tr>
             {(table.headers || []).map((hdr, hIdx) => (
               <th
                 key={hIdx}
-                className={`py-2.5 px-3 font-extrabold text-[13.5px] neuro-accent-text print:text-black ${
-                  hIdx > 0 ? 'border-l border-slate-300 print:border-slate-800' : ''
-                } ${hIdx > 0 && table.headers.length >= 3 ? 'text-center' : ''}`}
+                contentEditable={isEditMode}
+                suppressContentEditableWarning
+                onBlur={(e) => handleHeaderBlur(hIdx, e.currentTarget.innerText)}
+                className={`py-2 px-2.5 font-extrabold text-[12.5px] sm:text-[13px] ${
+                  hIdx > 0 ? 'text-center' : ''
+                } ${isEditMode ? 'hover:opacity-90 cursor-text' : ''}`}
               >
                 {String(hdr)}
               </th>
@@ -93,22 +216,42 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
         </thead>
         <tbody>
           {(table.rows || []).map((row, rIdx) => (
-            <tr
-              key={rIdx}
-              className="border-b border-slate-300 last:border-b-0 print:border-slate-800"
-            >
+            <tr key={rIdx}>
               {(Array.isArray(row) ? row : [String(row)]).map((cell, cIdx) => {
-                const isBlankCell = !String(cell).trim();
+                const cellText = String(cell ?? '').trim();
+                const isBlankCell = !cellText;
+
+                // Solução do professor quando showSolutions está ativo
+                let solutionText = '';
+                if (content.tableSolutions && content.tableSolutions[rIdx] && content.tableSolutions[rIdx][cIdx]) {
+                  solutionText = content.tableSolutions[rIdx][cIdx];
+                }
+
                 return (
                   <td
                     key={cIdx}
-                    className={`py-2.5 px-2.5 align-middle ${fontSizeClass} ${
-                      cIdx > 0 ? 'border-l border-slate-300 print:border-slate-800' : ''
-                    } ${cIdx === 0 ? 'font-bold text-slate-900' : 'text-slate-800'} ${
-                      isBlankCell ? 'min-w-[58px] h-10 bg-white' : ''
-                    }`}
+                    contentEditable={isEditMode}
+                    suppressContentEditableWarning
+                    onBlur={(e) => handleCellBlur(rIdx, cIdx, e.currentTarget.innerText)}
+                    className={`py-2 px-2.5 align-middle ${fontSizeClass} ${
+                      cIdx === 0 ? 'font-bold text-slate-900' : 'text-slate-800'
+                    } ${cIdx > 0 ? 'text-center' : ''} ${isEditMode ? 'hover:bg-amber-50/70 cursor-text' : ''}`}
                   >
-                    {String(cell)}
+                    {isBlankCell && !isEditMode ? (
+                      showSolutions && solutionText ? (
+                        <div className="flex items-center justify-center py-0.5">
+                          <span className="inline-block px-2.5 py-0.5 rounded font-black text-sm text-emerald-800 bg-emerald-100 border border-emerald-400 print:text-black print:bg-white print:border-black">
+                            {solutionText}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center py-0.5">
+                          <span className="answer-pill" />
+                        </div>
+                      )
+                    ) : (
+                      cellText
+                    )}
                   </td>
                 );
               })}
@@ -116,6 +259,28 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
           ))}
         </tbody>
       </table>
+
+      {/* Botões de Controlo de Linhas no Modo Edição */}
+      {isEditMode && (
+        <div className="no-print p-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className="px-2 py-0.5 bg-blue-50 text-[#1E3A8A] hover:bg-blue-100 font-bold rounded flex items-center gap-1 cursor-pointer border border-blue-200"
+          >
+            <Plus className="w-3 h-3" />
+            <span>Adicionar Linha</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleRemoveRow}
+            className="px-2 py-0.5 bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold rounded flex items-center gap-1 cursor-pointer border border-rose-200"
+          >
+            <Minus className="w-3 h-3" />
+            <span>Remover Linha</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -123,16 +288,23 @@ export const TableActivityView: React.FC<Props> = ({ exercise, fontSizeClass }) 
     <div className="space-y-3.5">
       {/* Contexto / Narrativa da Questão se existir */}
       {content.contextText && (
-        <p className={`zorzi-typography text-slate-800 print:text-black ${fontSizeClass}`}>
+        <p
+          contentEditable={isEditMode}
+          suppressContentEditableWarning
+          onBlur={(e) => handleUpdateContent({ contextText: e.currentTarget.innerText })}
+          className={`zorzi-typography text-slate-800 print:text-black ${fontSizeClass} ${
+            isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 -mx-1 cursor-text' : ''
+          }`}
+        >
           {String(content.contextText)}
         </p>
       )}
 
-      {/* Layout Lado-a-Lado (ex: Questão 3) ou Empilhado (ex: Grupo I) */}
+      {/* Layout Lado-a-Lado (Preservado rigorosamente no ecrã E NA IMPRESSÃO print:grid-cols-12) */}
       {sideBySide ? (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
-          <div className="md:col-span-6 flex flex-col justify-between">{renderLegendBox()}</div>
-          <div className="md:col-span-6">{renderTable()}</div>
+        <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 gap-3.5 items-stretch">
+          <div className="sm:col-span-6 print:col-span-6 flex flex-col justify-between">{renderLegendBox()}</div>
+          <div className="sm:col-span-6 print:col-span-6">{renderTable()}</div>
         </div>
       ) : (
         <div className="space-y-3">

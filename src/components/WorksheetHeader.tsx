@@ -4,13 +4,14 @@ import { WorksheetConfig } from '../types/worksheet';
 interface Props {
   config: WorksheetConfig;
   onUpdateConfig?: (updates: Partial<WorksheetConfig>) => void;
+  isEditMode?: boolean;
 }
 
 /**
  * Norma Secção 4: O Cabeçalho Oficial Standard (DGE / IAVE / EB da Lejana)
  * Compacto (32mm a 35mm), funcional, largura total A4, com Menção Qualitativa + Rúbrica DUA
  */
-export const WorksheetHeader: React.FC<Props> = ({ config }) => {
+export const WorksheetHeader: React.FC<Props> = ({ config, onUpdateConfig, isEditMode = false }) => {
   const {
     schoolName,
     subject,
@@ -32,128 +33,194 @@ export const WorksheetHeader: React.FC<Props> = ({ config }) => {
     showNumber: true
   };
 
+  const cleanTermText = (val?: string) =>
+    (val || 'Ano Letivo 2025/2026')
+      .replace(/^(?:\s*1\.º\s*Ciclo\s*do\s*Ensino\s*Básico\s*[•·\-–—|]\s*)+/i, '')
+      .trim() || 'Ano Letivo 2025/2026';
+
   return (
-    <div className="worksheet-header mb-4 space-y-2.5">
-      {/* Grelha Oficial DGE / IAVE / EB da Lejana harmonizada com Paleta Neuro-Acolhedora */}
-      <header className="border-[1.5px] border-slate-700 rounded-lg bg-white overflow-hidden">
+    <div className="worksheet-header mb-2.5 space-y-1.5">
+      {/* Cabeçalho Escolar Clean / DGE / IAVE */}
+      <header className="clean-header bg-white overflow-hidden shadow-2xs">
         {/* Topo: Escola, Ano Letivo, Disciplina e Ano */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b-[1.5px] border-slate-600 neuro-surface-box">
+        <div
+          className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5 border-b"
+          style={{ backgroundColor: 'var(--accent-soft, #f0fdfa)', borderColor: 'var(--accent-border, #5eead4)' }}
+        >
           <div>
-            <div className="font-extrabold text-xs sm:text-sm uppercase tracking-wider">
+            <div
+              contentEditable={isEditMode}
+              suppressContentEditableWarning
+              onBlur={(e) => onUpdateConfig && onUpdateConfig({ schoolName: e.currentTarget.innerText })}
+              className={`font-extrabold text-xs sm:text-[13px] uppercase tracking-wider ${
+                isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 cursor-text' : ''
+              }`}
+            >
               {schoolName || 'ESCOLA BÁSICA DA LEJANA — FARO'}
             </div>
-            <div className="text-[11px] font-medium text-slate-600">
-              1.º Ciclo do Ensino Básico • {term || 'Ano Letivo 2025/2026'}
+            <div
+              contentEditable={isEditMode}
+              suppressContentEditableWarning
+              onBlur={(e) => onUpdateConfig && onUpdateConfig({ term: cleanTermText(e.currentTarget.innerText) })}
+              className={`text-[10.5px] font-medium text-slate-600 ${
+                isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 cursor-text' : ''
+              }`}
+            >
+              1.º Ciclo do Ensino Básico • {cleanTermText(term)}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded border-[1.5px] neuro-soft-chip print:border-slate-900 print:text-black">
+          <div className="flex items-center gap-1.5">
+            <span
+              className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border bg-white"
+              style={{ borderColor: 'var(--accent-border, #5eead4)', color: 'var(--accent, #0d9488)' }}
+            >
               {subject || 'Português'}
             </span>
-            <span className="text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded border-[1.5px] border-slate-700 bg-white">
+            <span
+              className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full text-white"
+              style={{ backgroundColor: 'var(--accent, #0d9488)' }}
+            >
               {grade || '2º Ano'}
             </span>
           </div>
         </div>
 
         {/* Corpo Dividido: Identificação do Aluno (Esquerda) | Menção Qualitativa & Rúbrica DUA (Direita) */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x-[1.5px] divide-slate-600">
-          {/* Coluna Esquerda (8 cols): Nome, Nº, Turma, Data, Prof, E.E. */}
-          <div className="sm:col-span-8 p-3 space-y-2.5 text-xs font-semibold">
-            {fields.showName && (
-              <div className="flex items-baseline gap-2">
-                <span className="font-bold">Nome:</span>
-                <div className="flex-1 border-b-[1.5px] border-slate-600 h-5 print-ink-line" />
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-baseline justify-between gap-3 pt-0.5">
-              {fields.showNumber && (
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-bold">N.º:</span>
-                  <span className="inline-block w-10 border-[1.5px] border-slate-600 rounded-xs h-5 bg-white" />
-                </div>
-              )}
-
-              {fields.showGradeTurma && (
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-bold">Turma:</span>
-                  <span className="inline-block w-14 border-[1.5px] border-slate-600 rounded-xs h-5 bg-white" />
-                </div>
-              )}
-
-              {fields.showDate && (
-                <div className="flex items-baseline gap-1.5 flex-1 min-w-[140px]">
-                  <span className="font-bold">Data:</span>
-                  <div className="flex-1 border-b-[1.5px] border-slate-600 h-5 text-center font-normal text-slate-600">
-                    ____ / ____ / 2026
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {(showTeacherSignature || showGuardianSignature) && (
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                {showTeacherSignature && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold whitespace-nowrap">Prof.:</span>
+        <div className={evaluationMode !== 'none' ? 'grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x-[1.5px] divide-slate-600' : 'p-2'}>
+          {/* Coluna Esquerda: Identificação do Aluno */}
+          <div className={`${evaluationMode !== 'none' ? 'sm:col-span-8 p-2' : 'w-full'} space-y-1.5 text-xs font-semibold`}>
+            {evaluationMode === 'none' && !showTeacherSignature && !showGuardianSignature ? (
+              /* Layout Compacto de 1 Linha para Fichas de Trabalho / Sala / TPC */
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-0.5">
+                {fields.showName && (
+                  <div className="flex-1 flex items-baseline gap-1.5 min-w-[220px]">
+                    <span className="font-bold">Nome:</span>
                     <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 print-ink-line" />
                   </div>
                 )}
-                {showGuardianSignature && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold whitespace-nowrap">E.E.:</span>
-                    <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 print-ink-line" />
+
+                {fields.showNumber && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-bold">N.º:</span>
+                    <span className="inline-block w-8 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                  </div>
+                )}
+
+                {fields.showGradeTurma && (
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-bold">Turma:</span>
+                    <span className="inline-block w-12 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                  </div>
+                )}
+
+                {fields.showDate && (
+                  <div className="flex items-baseline gap-1 min-w-[130px]">
+                    <span className="font-bold">Data:</span>
+                    <div className="border-b-[1.5px] border-slate-600 h-4 px-2 text-center font-normal text-slate-600 text-[11px]">
+                      ____ / ____ / 2026
+                    </div>
                   </div>
                 )}
               </div>
+            ) : (
+              /* Layout Expandido quando houver assinaturas ou avaliação */
+              <>
+                {fields.showName && (
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-bold">Nome:</span>
+                    <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 print-ink-line" />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-baseline justify-between gap-2 pt-0.5">
+                  {fields.showNumber && (
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-bold">N.º:</span>
+                      <span className="inline-block w-8 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                    </div>
+                  )}
+
+                  {fields.showGradeTurma && (
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-bold">Turma:</span>
+                      <span className="inline-block w-12 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                    </div>
+                  )}
+
+                  {fields.showDate && (
+                    <div className="flex items-baseline gap-1 flex-1 min-w-[120px]">
+                      <span className="font-bold">Data:</span>
+                      <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 text-center font-normal text-slate-600 text-[11px]">
+                        ____ / ____ / 2026
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {(showTeacherSignature || showGuardianSignature) && (
+                  <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px]">
+                    {showTeacherSignature && (
+                      <div className="flex items-baseline gap-1">
+                        <span className="font-bold whitespace-nowrap">Prof.:</span>
+                        <div className="flex-1 border-b-[1.5px] border-slate-600 h-3.5 print-ink-line" />
+                      </div>
+                    )}
+                    {showGuardianSignature && (
+                      <div className="flex items-baseline gap-1">
+                        <span className="font-bold whitespace-nowrap">E.E.:</span>
+                        <div className="flex-1 border-b-[1.5px] border-slate-600 h-3.5 print-ink-line" />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
           {/* Coluna Direita (4 cols): Menção Qualitativa & Rúbrica DUA */}
           {evaluationMode !== 'none' && (
-            <div className="sm:col-span-4 p-2.5 neuro-surface-box flex flex-col justify-between">
+            <div className="sm:col-span-4 p-2 neuro-surface-box flex flex-col justify-between">
               <div>
-                <div className="text-[10px] font-extrabold uppercase tracking-wider mb-1.5 border-b border-slate-300 pb-0.5">
+                <div className="text-[9.5px] font-extrabold uppercase tracking-wider mb-1 border-b border-slate-300 pb-0.5">
                   Menção Qualitativa
                 </div>
 
                 {evaluationMode === 'faces' && (
-                  <div className="grid grid-cols-3 gap-1 text-[11px] font-semibold py-1">
+                  <div className="grid grid-cols-3 gap-1 text-[10.5px] font-semibold py-0.5">
                     <span className="flex items-center gap-1">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 inline-block bg-white" /> 😊 M.B.
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" /> 😊 M.B.
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 inline-block bg-white" /> 🙂 Bom
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" /> 🙂 Bom
                     </span>
                     <span className="flex items-center gap-1">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 inline-block bg-white" /> 😐 Suf.
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" /> 😐 Suf.
                     </span>
                   </div>
                 )}
 
                 {evaluationMode === 'qualitative' && (
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] font-semibold">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Insuf.
+                  <div className="grid grid-cols-2 gap-x-1.5 gap-y-1 text-[10.5px] font-semibold">
+                    <span className="flex items-center gap-1">
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Insuf.
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Suf.
+                    <span className="flex items-center gap-1">
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Suf.
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Bom
+                    <span className="flex items-center gap-1">
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Bom
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Muito Bom
+                    <span className="flex items-center gap-1">
+                      <span className="w-3 h-3 border-[1.5px] border-slate-700 rounded-xs inline-block bg-white" /> Muito Bom
                     </span>
                   </div>
                 )}
 
                 {(evaluationMode === 'percentage' || evaluationMode === 'points') && (
-                  <div className="flex items-center justify-between text-xs font-bold py-1">
+                  <div className="flex items-center justify-between text-[11px] font-bold py-0.5">
                     <span>Classificação:</span>
-                    <span className="inline-block w-16 border-b-[1.5px] border-slate-700 text-center">___</span>
+                    <span className="inline-block w-12 border-b-[1.5px] border-slate-700 text-center">___</span>
                     <span>{evaluationMode === 'percentage' ? '%' : 'pts'}</span>
                   </div>
                 )}
@@ -161,17 +228,17 @@ export const WorksheetHeader: React.FC<Props> = ({ config }) => {
 
               {/* Rúbrica DUA (Decreto-Lei n.º 54/2018) */}
               {showDuaRubric && (
-                <div className="mt-2 pt-1.5 border-t border-slate-300 flex items-center justify-between text-[10px] font-bold">
+                <div className="mt-1 pt-1 border-t border-slate-300 flex items-center justify-between text-[9.5px] font-bold">
                   <span>Rúbrica DUA:</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <span className="flex items-center gap-0.5">
-                      N1 <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" />
+                      N1 <span className="w-2.5 h-2.5 border-[1.5px] border-slate-700 inline-block bg-white" />
                     </span>
                     <span className="flex items-center gap-0.5">
-                      N2 <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" />
+                      N2 <span className="w-2.5 h-2.5 border-[1.5px] border-slate-700 inline-block bg-white" />
                     </span>
                     <span className="flex items-center gap-0.5">
-                      N3 <span className="w-3 h-3 border-[1.5px] border-slate-700 inline-block bg-white" />
+                      N3 <span className="w-2.5 h-2.5 border-[1.5px] border-slate-700 inline-block bg-white" />
                     </span>
                   </div>
                 </div>
@@ -181,13 +248,27 @@ export const WorksheetHeader: React.FC<Props> = ({ config }) => {
         </div>
       </header>
 
-      {/* Título Principal do Recurso (Secção 2.B: 18-20pt para 1º/2º, 16-18pt para 3º/4º) */}
-      <div className="pt-1 pb-0.5">
-        <h1 className="text-xl sm:text-2xl font-extrabold neuro-accent-text print:text-black leading-tight tracking-tight">
+      {/* Título Principal do Recurso */}
+      <div className="pt-0.5 pb-0">
+        <h1
+          contentEditable={isEditMode}
+          suppressContentEditableWarning
+          onBlur={(e) => onUpdateConfig && onUpdateConfig({ title: e.currentTarget.innerText })}
+          className={`text-lg sm:text-xl font-extrabold neuro-accent-text print:text-black leading-tight tracking-tight ${
+            isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 -mx-1 cursor-text' : ''
+          }`}
+        >
           {title || 'Ficha de Trabalho e Consolidação'}
         </h1>
         {subtitle && (
-          <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
+          <p
+            contentEditable={isEditMode}
+            suppressContentEditableWarning
+            onBlur={(e) => onUpdateConfig && onUpdateConfig({ subtitle: e.currentTarget.innerText })}
+            className={`text-[11.5px] sm:text-xs text-slate-600 font-medium ${
+              isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 -mx-1 cursor-text' : ''
+            }`}
+          >
             {subtitle}
           </p>
         )}

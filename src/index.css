@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
 
 @layer base {
   body {
@@ -27,6 +28,15 @@
 
 .font-handwriting {
   font-family: 'Caveat', cursive, sans-serif;
+}
+
+/* Utilitário para ocultar barra de scroll em barras de ferramentas horizontais */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Regra Micro-Tipográfica de Zorzi et al. (Anti-Crowding para Dislexia e PHDA) */
@@ -59,6 +69,43 @@
   background-color: var(--neuro-card-bg, #FFFEFC);
   border-color: var(--neuro-border, #64748B);
   transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.exercise-card-tabbed {
+  position: relative;
+  overflow: visible;
+  border-radius: 14px;
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: var(--neuro-border, #475569);
+  padding-top: 1.45rem !important;
+  margin-top: 0.95rem !important;
+  background-color: var(--neuro-card-bg, #FFFEFC);
+}
+
+.exercise-tab-pill {
+  position: absolute;
+  top: -0.82rem;
+  left: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.18rem 0.85rem;
+  border-radius: 999px;
+  border: 1.5px solid #0f172a;
+  background-color: var(--neuro-accent-soft, #e2e8f0);
+  color: #0f172a;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.continuation-pill-bar {
+  border-radius: 999px;
+  border: 1.5px solid #0f172a;
+  background-color: var(--neuro-surface-tint, #f1f5f9);
+  color: #0f172a;
+  padding: 4px 14px;
 }
 
 .neuro-surface-box {
@@ -137,12 +184,15 @@
     margin: 13mm 15mm 13mm 19mm;
   }
 
-  html, body {
+  html, body, #root, .min-h-screen, #a4-preview-scroll-container {
     background: #ffffff !important;
     color: #000000 !important;
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -163,6 +213,7 @@
     border: none !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: visible !important;
   }
 
   /* CRÍTICO: Regra de Ouro Anti-Orfandade (Nenhum exercício ou tabela parte a meio) */
@@ -171,13 +222,47 @@
   .worksheet-header,
   .worksheet-footer,
   .exercise-avoid-break,
+  .table-activity-container,
+  figure,
+  svg,
   .continuation-header {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     display: block !important;
   }
 
-  /* Forçar quebra de página manual quando configurado (ex: Verso / Página 2) */
+  /* CRÍTICO: Preservar modelo estrito de tabelas em impressão (NUNCA usar display:block em table ou tr!) */
+  table {
+    display: table !important;
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tbody {
+    display: table-row-group !important;
+  }
+
+  tr {
+    display: table-row !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  th,
+  td {
+    display: table-cell !important;
+    vertical-align: middle !important;
+  }
+
+  /* Garantir que a barra de continuação abre sempre uma nova folha física */
+  .continuation-header,
   .force-page-break {
     break-before: page !important;
     page-break-before: always !important;
@@ -188,8 +273,263 @@
     border-color: #1e293b !important;
   }
 
+  .exercise-tab-pill {
+    background-color: #e2e8f0 !important;
+    border-color: #0f172a !important;
+    color: #000000 !important;
+  }
+
+  .continuation-pill-bar {
+    background-color: #f1f5f9 !important;
+    border-color: #0f172a !important;
+    color: #000000 !important;
+    display: flex !important;
+  }
+
   * {
     box-shadow: none !important;
     text-shadow: none !important;
+  }
+
+  .editorial-clean-sheet:not(.photocopy-pb) .exercise-tab-pill {
+    background-color: var(--accent-soft, #f0fdfa) !important;
+    border-color: var(--accent-border, #5eead4) !important;
+    color: var(--ink, #1e293b) !important;
+  }
+
+  .editorial-clean-sheet.photocopy-pb .clean-header,
+  .editorial-clean-sheet.photocopy-pb .sec-head,
+  .editorial-clean-sheet.photocopy-pb .clean-capsule,
+  .editorial-clean-sheet.photocopy-pb .pill-table,
+  .editorial-clean-sheet.photocopy-pb .visual-object-card,
+  .editorial-clean-sheet.photocopy-pb .algo-grid-card,
+  .editorial-clean-sheet.photocopy-pb .work-grid-box {
+    border-color: #0f172a !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .editorial-clean-sheet.photocopy-pb .pill-table thead th,
+  .editorial-clean-sheet.photocopy-pb .step-num,
+  .editorial-clean-sheet.photocopy-pb .clean-capsule-tag {
+    background-color: #1e293b !important;
+    color: #ffffff !important;
+  }
+}
+
+/* =========================================================
+   SISTEMA EDITORIAL CLEAN — 1 COR CALMA POR DISCIPLINA + FOTOCÓPIA P&B
+   ========================================================= */
+.editorial-clean-sheet {
+  --ink: #1e293b;
+  --radius-card: 12px;
+  --radius-pill: 8px;
+  background-color: #ffffff !important;
+  color: var(--ink) !important;
+}
+
+.editorial-clean-sheet.photocopy-pb {
+  --accent: #1e293b !important;
+  --accent-soft: #f8fafc !important;
+  --accent-border: #475569 !important;
+  --accent-tint: #f1f5f9 !important;
+  --ink: #0f172a !important;
+}
+
+.clean-header {
+  background: #ffffff;
+  border: 1.5px solid var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  overflow: hidden;
+  color: var(--ink, #1e293b);
+}
+
+.sec-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2rem);
+  background: var(--accent-soft, #f0fdfa);
+  border: 1.4px solid var(--accent-border, #5eead4);
+  border-radius: 999px;
+  padding: 3px 12px 3px 6px;
+  color: var(--ink, #1e293b);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent, #0d9488);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.clean-capsule {
+  border: 1.5px dashed var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  background: var(--accent-soft, #f0fdfa);
+  padding: 10px 14px;
+  color: var(--ink, #1e293b);
+}
+
+.clean-capsule-tag {
+  display: inline-block;
+  background: var(--accent, #0d9488);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.72rem;
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-bottom: 6px;
+}
+
+.clean-capsule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.answer-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  height: 24px;
+  border: 1.5px solid var(--accent, #0d9488);
+  border-radius: var(--radius-pill, 8px);
+  background: #ffffff;
+  color: var(--ink, #1e293b);
+  padding: 0 8px;
+  vertical-align: middle;
+}
+
+.answer-pill-mask {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #64748b;
+}
+
+.work-grid-box {
+  position: relative;
+  border: 1.5px dashed var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  min-height: 98px;
+  padding: 12px 10px 8px;
+  background-color: #ffffff;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.work-grid-legend {
+  position: absolute;
+  top: -9px;
+  left: 12px;
+  background: #ffffff;
+  padding: 0 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent, #0d9488);
+}
+
+.visual-object-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.visual-object-card {
+  background: var(--accent-soft, #f0fdfa);
+  border: 1.4px solid var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+
+.pill-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1.4px solid var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.pill-table thead th {
+  background: var(--accent, #0d9488);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 7px 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.pill-table thead th:last-child,
+.pill-table tbody td:last-child {
+  border-right: none;
+}
+
+.pill-table tbody tr:nth-child(even) {
+  background: var(--accent-soft, #f0fdfa);
+}
+
+.pill-table tbody td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--accent-border, #5eead4);
+  border-right: 1px solid var(--accent-border, #5eead4);
+}
+
+.algo-grid-card {
+  border: 1.5px solid var(--accent-border, #5eead4);
+  border-radius: var(--radius-card, 12px);
+  background: #ffffff;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.algo-grid {
+  border: 1.5px solid var(--accent-border, #5eead4);
+  border-radius: var(--radius-pill, 8px);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.a4-page-cut-guide {
+  position: relative;
+  margin: 14px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media print {
+  .clean-header,
+  .sec-head,
+  .clean-capsule,
+  .clean-capsule-row,
+  .work-grid-box,
+  .visual-object-grid,
+  .visual-object-card,
+  .pill-table,
+  .algo-grid-card,
+  .algo-grid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 }

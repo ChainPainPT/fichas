@@ -43,7 +43,25 @@ export type VisualDiagramType =
   | 'analog_clock'        // Relógio Analógico para desenhar ponteiros
   | 'thinking_map_bubble' // Mapa de Bolhas / Bubble Map (thinking-maps-hand-drawn)
   | 'thinking_map_flow'   // Mapa de Fluxo / Sequência (thinking-maps-hand-drawn)
-  | 'thinking_map_tree';  // Mapa de Árvore / Classificação (thinking-maps-hand-drawn)
+  | 'thinking_map_tree'   // Mapa de Árvore / Classificação (thinking-maps-hand-drawn)
+  | 'anatomy_respiratory' // Sistema Respiratório com Linhas de Chamada [1..6] (Anatomy Skill)
+  | 'anatomy_digestive'   // Sistema Digestivo com Corte Anatómico e Ancoragens (Anatomy Skill)
+  | 'anatomy_heart'       // Coração Humano em Corte Sagital (4 Cavidades) (Anatomy Skill)
+  | 'anatomy_epiglottis'  // Mecanismo Epiglote/Faringe (Caminho do Ar vs Comida) (Anatomy Skill)
+  | 'anatomy_plant'       // Anatomia Botânica da Planta e Flor (Anatomy Skill)
+  | 'water_cycle'         // Ciclo da Água com Fases e Setas de Fluxo
+  | 'euro_coins_bills'    // Moedas e Notas de Euro (€) para trocos e problemas matemáticos
+  | 'cdu_table'           // Quadro de Valor Posicional C-D-U e M-C-D-U
+  | 'portugal_map'        // Mapa Mudo de Portugal Continental com Rios e Cidades
+  | 'stem_leaf_double'    // Diagrama de Caule-e-Folhas Duplo (OTD 3.º/4.º Ano)
+  | 'otd_bar_chart'       // Gráfico de Barras com Escala OTD (2, 5, 10)
+  | 'pictogram_chart'     // Pictograma com Legenda Explícita
+  | 'cartesian_grid'      // Plano Cartesiano (0–10) com Pílulas de Coordenadas
+  | 'solids_cylinders_cones' // Cartões Ilustrados 4×2 (Sólidos Geométricos + Pílulas)
+  | 'area_perimeter_grid' // Malha Quadriculada para Área/Perímetro (sem b×h)
+  | 'symmetry_grid'       // Simetria de Reflexão na Malha Quadriculada
+  | 'elkonin_boxes'       // Caixas de Elkonin (Fonologia / Sílabas PT-PT)
+  | 'division_bracket_pt'; // Algoritmo da Divisão em Chave Portuguesa (D | d)
 
 export type AccommodationProfile =
   | 'standard'     // Layout Padrão Oficial (DGE / IAVE / EB da Lejana)
@@ -98,8 +116,8 @@ export interface AnswerCardItem {
 }
 
 export interface FigureCropData {
-  pageIndex: number; // 1-indexed page number from documentPages
-  box2d: [number, number, number, number]; // [ymin, xmin, ymax, xmax] in 0..1000 scale
+  pageIndex?: number; // 1-indexed page number from documentPages (opcional se for imagem gerada por IA ou upload)
+  box2d?: [number, number, number, number]; // [ymin, xmin, ymax, xmax] in 0..1000 scale
   caption?: string;
   imageUrl?: string; // Optional direct image URL or data URL override
 }
@@ -176,6 +194,14 @@ export interface ExerciseContent {
 
   // Para code_matching (Associação de códigos A/B/C/D com quadrícula [ ])
   codeMatching?: CodeMatchingData;
+
+  // Soluções & Guia de Correção para o Professor (Modo Folha de Soluções)
+  solution?: string;
+  solutionExplanation?: string;
+  correctOptionIndex?: number;
+  fillSolutions?: string[];
+  trueFalseSolutions?: boolean[];
+  tableSolutions?: string[][];
 }
 
 export interface Exercise {
@@ -216,6 +242,10 @@ export interface SelfAssessmentBar {
   options: string[];
 }
 
+export type FontFamily = 'lexend' | 'andika' | 'atkinson' | 'nunito' | 'handwriting';
+export type FontSizeScale = 'sm' | 'base' | 'lg';
+export type SpacingDensity = 'compact' | 'normal' | 'relaxed';
+
 export interface WorksheetConfig {
   id: string;
   schoolName: string;
@@ -245,8 +275,13 @@ export interface WorksheetConfig {
   fontSizeScale: 'sm' | 'base' | 'lg';
   spacingDensity: 'compact' | 'normal' | 'relaxed';
   monochromePrintMode: boolean;
+  ecoTonerMode?: boolean; // Modo Super-Economia de Toner (Preto 100% K e fundos 100% brancos sem cinzas)
+  editorialCleanMode?: boolean; // Sistema Editorial Clean (1 cor calma por disciplina + pílulas + quadrículas)
+  printScale?: number; // Escala fina (ex: 0.92..1.04) aplicada pelo auto-ajuste real A4
+  showSolutions?: boolean; // Folha de Soluções (Professor / Autocorreção)
   showHolePunchGuide?: boolean;
   accommodationProfile?: AccommodationProfile;
   highlightActionVerbs?: boolean;
+  cardStyle?: 'classic' | 'tabbed';
   exercises: Exercise[];
 }
