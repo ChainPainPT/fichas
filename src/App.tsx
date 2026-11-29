@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { WorksheetConfig, Exercise, ExerciseType, VisualDiagramType, Subject, GradeLevel } from './types/worksheet';
+import {
+  WorksheetConfig,
+  Exercise,
+  ExerciseType,
+  VisualDiagramType,
+  Subject,
+  GradeLevel,
+  FigureCropData
+} from './types/worksheet';
 import { STARTER_TEMPLATES } from './utils/pt-curriculum';
 import {
   normalizeExercises,
@@ -15,6 +23,11 @@ import { ExerciseEditorModal } from './components/ExerciseEditorModal';
 import { WorksheetAuditModal } from './components/modals/WorksheetAuditModal';
 import { DuaDifferentiatorModal } from './components/modals/DuaDifferentiatorModal';
 import { ClozeGeneratorModal } from './components/modals/ClozeGeneratorModal';
+import { GitHubVariantsStudioModal } from './components/GitHubVariantsStudioModal';
+import { InteractiveFigureCropModal } from './components/InteractiveFigureCropModal';
+import { ClassroomFocusModal } from './components/ClassroomFocusModal';
+import { getVariantsForExercise } from './utils/layout-variants-catalog';
+import { exportWorksheetToDocx } from './utils/docx-exporter';
 import { PanelLeftOpen, RotateCcw } from 'lucide-react';
 
 const STORAGE_KEY = 'fichacriativa_layout_state_v6';
@@ -112,6 +125,11 @@ export default function App() {
   const [differentiatingExercise, setDifferentiatingExercise] = useState<Exercise | null>(null);
   const [importNotification, setImportNotification] = useState<string | null>(null);
   const [measuredPages, setMeasuredPages] = useState<number>(1);
+  const [isGitHubStudioOpen, setIsGitHubStudioOpen] = useState(false);
+  const [showVariantExplanation, setShowVariantExplanation] = useState(true);
+  const [teacherKeyMode, setTeacherKeyMode] = useState(false);
+  const [croppingExercise, setCroppingExercise] = useState<Exercise | null>(null);
+  const [classroomFocusIndex, setClassroomFocusIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const handleIncomingMarkdown = (payload: {
@@ -250,6 +268,36 @@ export default function App() {
         next.detectedSummary = updates.detectedSummary || computeMultimodalSummary(next.exercises);
       }
       return next;
+    });
+  };
+
+  // Apply a specific layout variant to a single exercise
+  const handleApplyExerciseVariant = (exerciseId: string, updatedExercise: Exercise) => {
+    setConfig((prev) => {
+      const updatedList = prev.exercises.map((ex) =>
+        ex.id === exerciseId ? updatedExercise : ex
+      );
+      return {
+        ...prev,
+        detectedSummary: computeMultimodalSummary(updatedList),
+        exercises: updatedList
+      };
+    });
+  };
+
+  // Apply a global variant preset (0 = Variante A, 1 = Variante B, 2 = Variante C) across all exercises
+  const handleApplyGlobalPreset = (variantIndex: 0 | 1 | 2) => {
+    setConfig((prev) => {
+      const updatedList = prev.exercises.map((ex) => {
+        const variants = getVariantsForExercise(ex);
+        const chosen = variants[variantIndex] || variants[0];
+        return chosen ? chosen.applyToExercise(ex) : ex;
+      });
+      return {
+        ...prev,
+        detectedSummary: computeMultimodalSummary(updatedList),
+        exercises: updatedList
+      };
     });
   };
 
@@ -423,6 +471,8 @@ export default function App() {
             onMoveExercise={handleMoveExercise}
             onCloseSidebar={() => setSidebarOpen(false)}
             onPrint={handlePrint}
+            onOpenGitHubStudio={() => setIsGitHubStudioOpen(true)}
+            onApplyGlobalPreset={handleApplyGlobalPreset}
           />
         )}
 
@@ -436,6 +486,11 @@ export default function App() {
                 config={config}
                 isEditMode={isEditMode}
                 onUpdateConfig={handleUpdateConfig}
+                showVariantExplanation={showVariantExplanation}
+                teacherKeyMode={teacherKeyMode}
+                onApplyVariant={handleApplyExerciseVariant}
+                onOpenCropModal={(ex) => setCroppingExercise(ex)}
+                onFocusInClassroom={(idx) => setClassroomFocusIndex(idx)}
                 onEditExercise={handleEditExercise}
                 onDeleteExercise={handleDeleteExercise}
                 onMoveUpExercise={(idx) => handleMoveExercise(idx, idx - 1)}
@@ -484,6 +539,16 @@ export default function App() {
         grade={config.grade}
         subject={config.subject}
         onInsertExercise={handleInsertExercise}
+      />
+
+      <GitHubVariantsStudioModal
+        isOpen={isGitHubStudioOpen}
+        onClose={() => setIsGitHubStudioOpen(false)}
+        config={config}
+        onApplyExerciseVariant={handleApplyExerciseVariant}
+        onApplyGlobalPreset={handleApplyGlobalPreset}
+        showVariantAnnotationsOnSheet={showVariantExplanation}
+        onToggleVariantAnnotationsOnSheet={setShowVariantExplanation}
       />
     </div>
   );

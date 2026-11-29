@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FigureCropData } from '../../types/worksheet';
-import { Image as ImageIcon } from 'lucide-react';
+import { Image as ImageIcon, Crop } from 'lucide-react';
 
 interface Props {
   figureCrop?: FigureCropData;
   documentPages?: string[];
   alt?: string;
+  onRequestInteractiveCrop?: () => void;
 }
 
 /**
@@ -15,7 +16,8 @@ interface Props {
 export const CroppedPdfFigure: React.FC<Props> = ({
   figureCrop,
   documentPages = [],
-  alt = 'Ilustração científica do documento original'
+  alt = 'Ilustração científica do documento original',
+  onRequestInteractiveCrop
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [croppedDataUrl, setCroppedDataUrl] = useState<string | null>(null);
@@ -78,8 +80,19 @@ export const CroppedPdfFigure: React.FC<Props> = ({
   }, [sourcePageUrl, figureCrop?.box2d]);
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border-[1.5px] neuro-surface-box p-2.5 bg-white/95 print:bg-white print:border-slate-800">
+    <div className="relative flex flex-col items-center justify-center rounded-xl border-[1.5px] neuro-surface-box p-2.5 bg-white/95 print:bg-white print:border-slate-800">
       <canvas ref={canvasRef} className="hidden" />
+      {onRequestInteractiveCrop && (
+        <button
+          type="button"
+          onClick={onRequestInteractiveCrop}
+          title="Ajustar manualmente a caixa de recorte sobre a página original do PDF"
+          className="no-print absolute top-2 right-2 z-10 px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-[#1E3A8A] text-white text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer transition-colors"
+        >
+          <Crop className="w-3 h-3 text-amber-300" />
+          <span>Ajustar Recorte PDF</span>
+        </button>
+      )}
       {croppedDataUrl && !loadFailed ? (
         <img
           src={croppedDataUrl}
@@ -102,3 +115,4 @@ export const CroppedPdfFigure: React.FC<Props> = ({
     </div>
   );
 };
+

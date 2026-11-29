@@ -7,12 +7,17 @@ import { SelectionBubbleToolbar } from './SelectionBubbleToolbar';
 import { calculatePageBudget } from '../utils/print-helpers';
 import { getNeuroPalette } from '../utils/neuro-palettes';
 import { getDisciplineCleanTheme } from '../utils/editorial-clean';
-import { Compass } from 'lucide-react';
+import { Compass, CheckCircle2 } from 'lucide-react';
 
 interface Props {
   config: WorksheetConfig;
   isEditMode?: boolean;
   onUpdateConfig?: (updates: Partial<WorksheetConfig>) => void;
+  showVariantExplanation?: boolean;
+  teacherKeyMode?: boolean;
+  onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
+  onOpenCropModal?: (exercise: Exercise) => void;
+  onFocusInClassroom?: (index: number) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onDeleteExercise?: (id: string) => void;
   onMoveUpExercise?: (index: number) => void;
@@ -27,6 +32,11 @@ export const WorksheetPreview: React.FC<Props> = ({
   config,
   isEditMode: propEditMode,
   onUpdateConfig,
+  showVariantExplanation = false,
+  teacherKeyMode = false,
+  onApplyVariant,
+  onOpenCropModal,
+  onFocusInClassroom,
   onEditExercise,
   onDeleteExercise,
   onMoveUpExercise,
@@ -190,6 +200,21 @@ export const WorksheetPreview: React.FC<Props> = ({
             isEditMode={isEditMode}
           />
 
+          {/* Banner Oficial do Guia de Correção do Professor (quando ativo) */}
+          {teacherKeyMode && (
+            <div className="my-3 p-3 rounded-xl bg-emerald-900 text-white border-2 border-emerald-500 flex flex-wrap items-center justify-between gap-2 print:bg-white print:text-black print:border-slate-900">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-300 print:text-black" />
+                <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                  Guia de Correção do Professor • Soluções &amp; Critérios de Classificação
+                </span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-md bg-emerald-700 text-emerald-50 text-xs font-extrabold print:bg-slate-900 print:text-white">
+                Cotação Total: 100 Pontos (100%)
+              </span>
+            </div>
+          )}
+
           {/* Banner de Folha de Soluções / Guia do Professor para Projeção & Autocorreção */}
           {config.showSolutions && (
             <div className="my-2 p-2.5 bg-amber-50 border-2 border-amber-600 rounded-lg flex items-center justify-between text-xs font-bold text-amber-950 print:border-black print:text-black">
@@ -295,6 +320,11 @@ export const WorksheetPreview: React.FC<Props> = ({
                       documentPages={documentPages}
                       isEditMode={isEditMode}
                       showSolutions={Boolean(config.showSolutions)}
+                      showVariantExplanation={showVariantExplanation}
+                      teacherKeyMode={teacherKeyMode}
+                      onApplyVariant={onApplyVariant}
+                      onOpenCropModal={onOpenCropModal}
+                      onFocusInClassroom={onFocusInClassroom}
                       onUpdateExercise={handleUpdateExercise}
                       onEdit={onEditExercise}
                       onDelete={onDeleteExercise}

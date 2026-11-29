@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Exercise, GradeLevel, AccommodationProfile, VisualDiagramType } from '../../types/worksheet';
 import { TextComprehensionView } from './TextComprehensionView';
 import { MathProblemView } from './MathProblemView';
@@ -19,7 +19,24 @@ import { PedagogicalSvgDiagrams, DIAGRAM_OPTIONS } from '../svg-diagrams/Pedagog
 import { formatExerciseBadgeNumber } from '../../utils/editorial-clean';
 import { renderWithHighlightedVerbs } from '../../utils/typography-enhancer';
 import { speakPortugueseText } from '../../utils/speech-tts';
-import { ArrowUp, ArrowDown, Trash2, Edit3, Scissors, SplitSquareVertical, Lightbulb, Volume2, Dna } from 'lucide-react';
+import { getVariantsForExercise, isVariantActive } from '../../utils/layout-variants-catalog';
+import { getExerciseSolutionInfo } from '../../utils/teacher-solutions';
+import {
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Edit3,
+  Scissors,
+  SplitSquareVertical,
+  Lightbulb,
+  Volume2,
+  Dna,
+  Layers,
+  BookOpen,
+  Crop,
+  Monitor,
+  CheckCircle2
+} from 'lucide-react';
 
 interface Props {
   exercise: Exercise;
@@ -35,6 +52,11 @@ interface Props {
   showSolutions?: boolean;
   cardStyle?: 'classic' | 'tabbed';
   onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
+  showVariantExplanation?: boolean;
+  teacherKeyMode?: boolean;
+  onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
+  onOpenCropModal?: (exercise: Exercise) => void;
+  onFocusInClassroom?: (index: number) => void;
   onEdit?: (exercise: Exercise) => void;
   onDelete?: (id: string) => void;
   onMoveUp?: (index: number) => void;
@@ -58,6 +80,11 @@ export const ExerciseRenderer: React.FC<Props> = ({
   showSolutions = false,
   cardStyle = 'tabbed',
   onUpdateExercise,
+  showVariantExplanation = false,
+  teacherKeyMode = false,
+  onApplyVariant,
+  onOpenCropModal,
+  onFocusInClassroom,
   onEdit,
   onDelete,
   onMoveUp,
@@ -66,6 +93,13 @@ export const ExerciseRenderer: React.FC<Props> = ({
   onChangeDiagram,
   onDifferentiateDua
 }) => {
+  const [localShowExplanation, setLocalShowExplanation] = useState(false);
+  const variants = getVariantsForExercise(exercise);
+  const solutionInfo = getExerciseSolutionInfo(exercise);
+
+  const activeVariant = variants.find((v) => isVariantActive(exercise, v)) || variants[0];
+  const displayExplanation = showVariantExplanation || localShowExplanation;
+
   const fontSizeClass =
     fontSizeScale === 'sm' ? 'text-[14.5px]' :
     fontSizeScale === 'lg' ? 'text-[18px]' : 'text-[16px]';
@@ -237,17 +271,21 @@ export const ExerciseRenderer: React.FC<Props> = ({
             </span>
           )}
 
-          {/* Cotação do Exercício */}
-          {(exercise.points || isEditMode) && (
+          {/* Cotação do Exercício (Automática no Modo Guia do Professor ou Editável) */}
+          {(teacherKeyMode || exercise.points || isEditMode) && (
             <span
-              contentEditable={isEditMode}
+              contentEditable={isEditMode && !teacherKeyMode}
               suppressContentEditableWarning
               onBlur={(e) => onUpdateExercise && onUpdateExercise(exercise.id, { points: e.currentTarget.innerText })}
-              className={`text-xs font-bold px-2 py-0.5 rounded border neuro-surface-box whitespace-nowrap ${
-                isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded cursor-text' : ''
+              className={`text-xs font-extrabold px-2.5 py-0.5 rounded-md border whitespace-nowrap ${
+                teacherKeyMode
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-400 print:border-slate-900 print:text-black'
+                  : 'neuro-surface-box'
+              } ${
+                isEditMode && !teacherKeyMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded cursor-text' : ''
               }`}
             >
-              {exercise.points || (isEditMode ? '0 pts' : '')}
+              {exercise.points || (teacherKeyMode ? solutionInfo.pointsLabel : (isEditMode ? '0 pts' : ''))}
             </span>
           )}
         </div>
@@ -324,6 +362,102 @@ export const ExerciseRenderer: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Barra Interativa de Variantes de Layout (A / B / C) + Explicação Pedagógica */}
+      {variants.length > 0 && (
+        <div className="no-print mb-3 pb-2.5 border-b border-slate-200/80 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1 mr-1">
+                <Layers className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                <span>Variantes de Layout:</span>
+              </span>
+              {variants.map((v) => {
+                const active = activeVariant?.id === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => onApplyVariant?.(exercise.id, v.applyToExercise(exercise))}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#1E3A8A] text-white shadow-2xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {v.badge}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {content.figureCrop && onOpenCropModal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCropModal(exercise)}
+                  className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Crop className="w-3 h-3 text-amber-700" />
+                  <span>Recortar Figura PDF</span>
+                </button>
+              )}
+
+              {onFocusInClassroom && (
+                <button
+                  type="button"
+                  onClick={() => onFocusInClassroom(index)}
+                  title="Projetar apenas este exercício em ecrã inteiro no Quadro Interativo (Foco PHDA)"
+                  className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Monitor className="w-3 h-3 text-indigo-700" />
+                  <span>Quadro / Foco</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setLocalShowExplanation(!localShowExplanation)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  displayExplanation
+                    ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>{displayExplanation ? 'Ocultar Explicação do Layout' : 'Explicação deste Layout'}</span>
+              </button>
+            </div>
+          </div>
+
+          {displayExplanation && activeVariant && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[#1E3A8A]">
+                  {activeVariant.badge} — {activeVariant.title}
+                </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  Componente: {activeVariant.targetType}
+                </span>
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                <strong className="text-slate-900">Porquê este layout (DUA):</strong>{' '}
+                {activeVariant.pedagogicalReason}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 pt-0.5">
+                <span>
+                  <strong className="text-slate-800">Quando usar:</strong> {activeVariant.recommendedFor}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <strong className="text-slate-800">Regras CSS:</strong>{' '}
+                  {activeVariant.graphicDesignRules.join(' · ')}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Pista de Apoio DUA (DL 54/2018) */}
       {exercise.duaHint && (
         <div className="mb-3 flex items-center gap-2 text-xs neuro-surface-box rounded-lg px-3 py-1.5 print:bg-white print:border-slate-700">
@@ -349,6 +483,9 @@ export const ExerciseRenderer: React.FC<Props> = ({
             figureCrop={content.figureCrop}
             documentPages={documentPages}
             alt={safeTitle}
+            onRequestInteractiveCrop={
+              onOpenCropModal ? () => onOpenCropModal(exercise) : undefined
+            }
           />
         </div>
       )}
@@ -441,6 +578,9 @@ export const ExerciseRenderer: React.FC<Props> = ({
             documentPages={documentPages}
             isEditMode={isEditMode}
             onUpdateExercise={onUpdateExercise}
+            onRequestInteractiveCrop={
+              onOpenCropModal ? () => onOpenCropModal(exercise) : undefined
+            }
           />
         )}
         {exercise.type === 'word_discrimination' && (
@@ -458,6 +598,27 @@ export const ExerciseRenderer: React.FC<Props> = ({
           />
         )}
       </div>
+
+      {/* Caixa de Solução e Critérios de Correção do Docente (Visível no Modo Guia do Professor e na Impressão desse Guia) */}
+      {teacherKeyMode && (
+        <div className="mt-3.5 p-3.5 rounded-xl bg-emerald-50/95 border-2 border-emerald-600/80 text-xs space-y-1.5 print:bg-white print:border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-extrabold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5 print:text-black">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 print:text-black" />
+              Solução &amp; Chave de Correção do Professor:
+            </span>
+            <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-[11px] print:bg-slate-900">
+              Cotação: {solutionInfo.pointsLabel}
+            </span>
+          </div>
+          <p className="font-bold text-emerald-950 leading-relaxed print:text-black">
+            {solutionInfo.answerSummary}
+          </p>
+          <p className="text-[11px] text-emerald-800 italic print:text-slate-800">
+            <strong>Critério de Classificação:</strong> {solutionInfo.gradingCriteria}
+          </p>
+        </div>
+      )}
     </div>
   );
 };
