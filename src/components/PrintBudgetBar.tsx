@@ -9,7 +9,9 @@ import {
   Copy,
   PanelLeftClose,
   PanelLeftOpen,
-  FileSpreadsheet
+  FileSpreadsheet,
+  GitBranch,
+  BookOpen
 } from 'lucide-react';
 
 interface Props {
@@ -18,6 +20,9 @@ interface Props {
   onPrint: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
+  onOpenGitHubStudio?: () => void;
+  showVariantExplanation?: boolean;
+  onToggleVariantExplanation?: () => void;
 }
 
 export const PrintBudgetBar: React.FC<Props> = ({
@@ -25,7 +30,10 @@ export const PrintBudgetBar: React.FC<Props> = ({
   onUpdateConfig,
   onPrint,
   sidebarOpen,
-  onToggleSidebar
+  onToggleSidebar,
+  onOpenGitHubStudio,
+  showVariantExplanation = false,
+  onToggleVariantExplanation
 }) => {
   const budget = calculatePageBudget(config);
 
@@ -67,47 +75,73 @@ export const PrintBudgetBar: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+            <span>
               {budget.estimatedPageCount === 1 ? '1 Página A4 Prevista' : `${budget.estimatedPageCount} Páginas A4`}
             </span>
           </div>
 
-          <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 border-l border-slate-200 pl-3">
+          <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-500 border-l border-slate-200 pl-3">
             <ShieldCheck className="w-4 h-4 text-[#15803D] flex-shrink-0" />
             <span className="font-semibold text-slate-700">Norma Anti-Orfandade Ativa</span>
           </div>
         </div>
 
-        {/* Ferramentas de Ajuste Inteligente & Impressão */}
+        {/* Ferramentas de Variantes, GitHub, Ajuste Inteligente & Impressão */}
         <div className="flex items-center gap-2">
+          {onToggleVariantExplanation && (
+            <button
+              type="button"
+              onClick={onToggleVariantExplanation}
+              title="Mostra ou oculta a explicação pedagógica e regras gráficas em todos os exercícios da folha A4"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                showVariantExplanation
+                  ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{showVariantExplanation ? 'Ocultar Explicações' : 'Explicar Layouts'}</span>
+            </button>
+          )}
+
+          {onOpenGitHubStudio && (
+            <button
+              type="button"
+              onClick={onOpenGitHubStudio}
+              title="Abrir Catálogo de Variantes dos Exercícios e Arquitetura para Repositório GitHub"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-[#15803D]" />
+              <span>Variantes &amp; Kit GitHub</span>
+            </button>
+          )}
 
           {/* Botão Otimizar para 1 Página */}
           <button
             onClick={() => handleFitTo(1)}
             title="Compacta automaticamente fonte e espaçamento para caber em 1 folha A4"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/50 text-xs font-medium text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
+            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/50 text-xs font-medium text-slate-700 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Minimize2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Caber em 1 Folha</span>
+            <span>Caber em 1 Folha</span>
           </button>
 
           {/* Botão Expandir para 2 Páginas */}
           <button
             onClick={() => handleFitTo(2)}
             title="Espaça generosamente com letras maiores para 2 folhas A4"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/50 text-xs font-medium text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
+            className="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/50 text-xs font-medium text-slate-700 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Espaçar em 2 Folhas</span>
+            <span>Espaçar em 2 Folhas</span>
           </button>
 
           {/* Modo Fotocopiadora P&B */}
           <button
             onClick={() => onUpdateConfig({ monochromePrintMode: !config.monochromePrintMode })}
             title="Ativa o modo preto e branco de alto contraste (#475569 / #000) para fotocopiadoras escolares"
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
               config.monochromePrintMode
                 ? 'bg-slate-900 text-white border-slate-900'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -120,7 +154,7 @@ export const PrintBudgetBar: React.FC<Props> = ({
           {/* Botão Principal: Imprimir / Exportar PDF */}
           <button
             onClick={onPrint}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-blue-900 text-white rounded-lg text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-blue-900 text-white rounded-lg text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />
             <span>Imprimir / PDF</span>

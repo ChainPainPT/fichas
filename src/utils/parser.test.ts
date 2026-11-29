@@ -97,3 +97,24 @@ test('normalizeExercises sanitizes malformed AI/upload payloads without crashing
     '2. Quem é a personagem?'
   ]);
 });
+
+test('getVariantsForExercise provides 3 distinct pedagogical layout variants with explanations for every EM_Casa exercise', async () => {
+  const { getVariantsForExercise, generateGitHubRepoMarkdown } = await import('./layout-variants-catalog');
+  const emCasa = STARTER_TEMPLATES.sistemas_corpo_humano_4ano;
+
+  for (const ex of emCasa.exercises) {
+    const variants = getVariantsForExercise(ex);
+    assert.equal(variants.length, 3, `Expected 3 variants for ${ex.number} ${ex.title}`);
+    for (const v of variants) {
+      assert.ok(v.pedagogicalReason.length > 20);
+      assert.ok(v.graphicDesignRules.length >= 2);
+      const transformed = v.applyToExercise(ex);
+      assert.equal(transformed.type, v.targetType);
+    }
+  }
+
+  const md = generateGitHubRepoMarkdown(emCasa.exercises);
+  assert.ok(md.includes('FichaCriativa Layout Engine'));
+  assert.ok(md.includes('Questão 3'));
+});
+

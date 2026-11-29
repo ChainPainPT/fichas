@@ -9,6 +9,8 @@ import { Compass } from 'lucide-react';
 
 interface Props {
   config: WorksheetConfig;
+  showVariantExplanation?: boolean;
+  onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onDeleteExercise?: (id: string) => void;
   onMoveUpExercise?: (index: number) => void;
@@ -19,6 +21,8 @@ interface Props {
 
 export const WorksheetPreview: React.FC<Props> = ({
   config,
+  showVariantExplanation = false,
+  onApplyVariant,
   onEditExercise,
   onDeleteExercise,
   onMoveUpExercise,
@@ -169,6 +173,8 @@ export const WorksheetPreview: React.FC<Props> = ({
                     accommodationProfile={accommodationProfile}
                     highlightActionVerbs={highlightActionVerbs}
                     documentPages={documentPages}
+                    showVariantExplanation={showVariantExplanation}
+                    onApplyVariant={onApplyVariant}
                     onEdit={onEditExercise}
                     onDelete={onDeleteExercise}
                     onMoveUp={onMoveUpExercise}

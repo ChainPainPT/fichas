@@ -6,6 +6,8 @@ import { PrintBudgetBar } from './components/PrintBudgetBar';
 import { SidebarEditor } from './components/SidebarEditor';
 import { WorksheetPreview } from './components/WorksheetPreview';
 import { ExerciseEditorModal } from './components/ExerciseEditorModal';
+import { GitHubVariantsStudioModal } from './components/GitHubVariantsStudioModal';
+import { getVariantsForExercise } from './utils/layout-variants-catalog';
 import { PanelLeftOpen, RotateCcw } from 'lucide-react';
 
 const STORAGE_KEY = 'fichacriativa_layout_state_v4';
@@ -89,6 +91,8 @@ export default function App() {
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isGitHubStudioOpen, setIsGitHubStudioOpen] = useState(false);
+  const [showVariantExplanation, setShowVariantExplanation] = useState(true);
 
   useEffect(() => {
     try {
@@ -109,6 +113,36 @@ export default function App() {
         next.detectedSummary = updates.detectedSummary || computeMultimodalSummary(next.exercises);
       }
       return next;
+    });
+  };
+
+  // Apply a specific layout variant to a single exercise
+  const handleApplyExerciseVariant = (exerciseId: string, updatedExercise: Exercise) => {
+    setConfig((prev) => {
+      const updatedList = prev.exercises.map((ex) =>
+        ex.id === exerciseId ? updatedExercise : ex
+      );
+      return {
+        ...prev,
+        detectedSummary: computeMultimodalSummary(updatedList),
+        exercises: updatedList
+      };
+    });
+  };
+
+  // Apply a global variant preset (0 = Variante A, 1 = Variante B, 2 = Variante C) across all exercises
+  const handleApplyGlobalPreset = (variantIndex: 0 | 1 | 2) => {
+    setConfig((prev) => {
+      const updatedList = prev.exercises.map((ex) => {
+        const variants = getVariantsForExercise(ex);
+        const chosen = variants[variantIndex] || variants[0];
+        return chosen ? chosen.applyToExercise(ex) : ex;
+      });
+      return {
+        ...prev,
+        detectedSummary: computeMultimodalSummary(updatedList),
+        exercises: updatedList
+      };
     });
   };
 
@@ -222,6 +256,9 @@ export default function App() {
         onPrint={handlePrint}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+        onOpenGitHubStudio={() => setIsGitHubStudioOpen(true)}
+        showVariantExplanation={showVariantExplanation}
+        onToggleVariantExplanation={() => setShowVariantExplanation(!showVariantExplanation)}
       />
 
       <div className="flex-1 flex overflow-hidden relative">
@@ -248,6 +285,8 @@ export default function App() {
             onMoveExercise={handleMoveExercise}
             onCloseSidebar={() => setSidebarOpen(false)}
             onPrint={handlePrint}
+            onOpenGitHubStudio={() => setIsGitHubStudioOpen(true)}
+            onApplyGlobalPreset={handleApplyGlobalPreset}
           />
         )}
 
@@ -258,6 +297,8 @@ export default function App() {
           <PreviewErrorBoundary onReset={handleResetToSafeState}>
             <WorksheetPreview
               config={config}
+              showVariantExplanation={showVariantExplanation}
+              onApplyVariant={handleApplyExerciseVariant}
               onEditExercise={handleEditExercise}
               onDeleteExercise={handleDeleteExercise}
               onMoveUpExercise={(idx) => handleMoveExercise(idx, idx - 1)}
@@ -274,6 +315,16 @@ export default function App() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveExercise}
+      />
+
+      <GitHubVariantsStudioModal
+        isOpen={isGitHubStudioOpen}
+        onClose={() => setIsGitHubStudioOpen(false)}
+        config={config}
+        onApplyExerciseVariant={handleApplyExerciseVariant}
+        onApplyGlobalPreset={handleApplyGlobalPreset}
+        showVariantAnnotationsOnSheet={showVariantExplanation}
+        onToggleVariantAnnotationsOnSheet={setShowVariantExplanation}
       />
     </div>
   );

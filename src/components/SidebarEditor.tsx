@@ -38,7 +38,8 @@ import {
   ChevronDown,
   ChevronUp,
   Printer,
-  CheckCircle2
+  CheckCircle2,
+  GitBranch
 } from 'lucide-react';
 
 interface Props {
@@ -51,6 +52,8 @@ interface Props {
   onMoveExercise: (fromIndex: number, toIndex: number) => void;
   onCloseSidebar?: () => void;
   onPrint?: () => void;
+  onOpenGitHubStudio?: () => void;
+  onApplyGlobalPreset?: (variantIndex: 0 | 1 | 2) => void;
 }
 
 const COMPONENT_TYPE_OPTIONS: { value: ExerciseType; label: string }[] = [
@@ -78,7 +81,9 @@ export const SidebarEditor: React.FC<Props> = ({
   onChangeExerciseDiagram,
   onDeleteExercise,
   onMoveExercise,
-  onPrint
+  onPrint,
+  onOpenGitHubStudio,
+  onApplyGlobalPreset
 }) => {
   const [activeTab, setActiveTab] = useState<'ai_transform' | 'exercises' | 'settings'>('ai_transform');
   const [rawText, setRawText] = useState('');
@@ -649,6 +654,65 @@ No Aquário da Turma 41 nadavam 38 peixes-palhaço e 24 cavalos-marinhos. Quanto
               <div className="text-[11px] text-slate-600 bg-emerald-50/70 border border-emerald-200/80 rounded-lg p-2 leading-snug">
                 <strong className="text-emerald-900">Correção Anti-Quebra Aplicada:</strong> Na tua ficha original, a <strong>Questão 3 (Tabela)</strong> e o <strong>Grupo IV</strong> ficavam partidos a meio entre páginas. Aqui cada tabela, legenda e ilustração fica 100% unida!
               </div>
+            </div>
+
+            {/* PAINEL DE VARIANTES DE LAYOUT (A / B / C) & KIT REPOSITÓRIO GITHUB */}
+            <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <GitBranch className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-800">
+                    Variantes de Layout &amp; Kit GitHub
+                  </span>
+                </div>
+                <span className="text-[10px] font-semibold text-slate-500">
+                  3 Layouts por Exercício
+                </span>
+              </div>
+
+              <p className="text-[11px] text-slate-600 leading-snug">
+                Alterna toda a ficha entre 3 variantes pedagógicas ou abre o catálogo com a explicação de cada layout e a arquitetura para o teu repositório GitHub:
+              </p>
+
+              {onApplyGlobalPreset && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onApplyGlobalPreset(0)}
+                    className="p-2 rounded-lg border border-slate-200 hover:border-[#1E3A8A] bg-slate-50 hover:bg-blue-50/50 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="text-[11px] font-bold text-[#1E3A8A]">Variante A</div>
+                    <div className="text-[10px] text-slate-600 leading-tight">Tabelas Lado-a-Lado</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onApplyGlobalPreset(1)}
+                    className="p-2 rounded-lg border border-slate-200 hover:border-[#1E3A8A] bg-slate-50 hover:bg-blue-50/50 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="text-[11px] font-bold text-[#1E3A8A]">Variante B</div>
+                    <div className="text-[10px] text-slate-600 leading-tight">Cartões DUA &amp; [V/F]</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onApplyGlobalPreset(2)}
+                    className="p-2 rounded-lg border border-slate-200 hover:border-[#1E3A8A] bg-slate-50 hover:bg-blue-50/50 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="text-[11px] font-bold text-[#1E3A8A]">Variante C</div>
+                    <div className="text-[10px] text-slate-600 leading-tight">Esquemas SVG &amp; 50mm</div>
+                  </button>
+                </div>
+              )}
+
+              {onOpenGitHubStudio && (
+                <button
+                  type="button"
+                  onClick={onOpenGitHubStudio}
+                  className="w-full py-2 px-3 rounded-lg border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <GitBranch className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>Ver Explicação das Variantes &amp; Repositório GitHub</span>
+                </button>
+              )}
             </div>
 
             {/* PAINEL DE PALETAS NEURO-ACOLHEDORAS (Acesso direto) */}

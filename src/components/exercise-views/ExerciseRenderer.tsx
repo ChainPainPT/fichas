@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Exercise, GradeLevel, AccommodationProfile, VisualDiagramType } from '../../types/worksheet';
 import { TextComprehensionView } from './TextComprehensionView';
 import { MathProblemView } from './MathProblemView';
@@ -17,7 +17,18 @@ import { CodeMatchingView } from './CodeMatchingView';
 import { CroppedPdfFigure } from './CroppedPdfFigure';
 import { PedagogicalSvgDiagrams } from '../svg-diagrams/PedagogicalSvgDiagrams';
 import { renderWithHighlightedVerbs } from '../../utils/typography-enhancer';
-import { ArrowUp, ArrowDown, Trash2, Edit3, Scissors, SplitSquareVertical, Lightbulb } from 'lucide-react';
+import { getVariantsForExercise, type ExerciseVariantOption } from '../../utils/layout-variants-catalog';
+import {
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Edit3,
+  Scissors,
+  SplitSquareVertical,
+  Lightbulb,
+  Layers,
+  BookOpen
+} from 'lucide-react';
 
 interface Props {
   exercise: Exercise;
@@ -29,6 +40,8 @@ interface Props {
   accommodationProfile?: AccommodationProfile;
   highlightActionVerbs?: boolean;
   documentPages?: string[];
+  showVariantExplanation?: boolean;
+  onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
   onEdit?: (exercise: Exercise) => void;
   onDelete?: (id: string) => void;
   onMoveUp?: (index: number) => void;
@@ -47,6 +60,8 @@ export const ExerciseRenderer: React.FC<Props> = ({
   accommodationProfile = 'standard',
   highlightActionVerbs = true,
   documentPages = [],
+  showVariantExplanation = false,
+  onApplyVariant,
   onEdit,
   onDelete,
   onMoveUp,
@@ -54,6 +69,20 @@ export const ExerciseRenderer: React.FC<Props> = ({
   onTogglePageBreak,
   onChangeDiagram
 }) => {
+  const [localShowExplanation, setLocalShowExplanation] = useState(false);
+  const variants = getVariantsForExercise(exercise);
+
+  const isVariantActive = (v: ExerciseVariantOption): boolean => {
+    if (exercise.type !== v.targetType) return false;
+    if ((exercise.visualDiagram || 'none') !== (v.visualDiagram || 'none')) return false;
+    if (v.id === 'q3-var-a') return Boolean(exercise.content.sideBySideLegendAndTable);
+    if (v.id === 'q3-var-b') return Boolean(exercise.content.answerCards?.length && !exercise.content.structuredTable);
+    return true;
+  };
+
+  const activeVariant = variants.find((v) => isVariantActive(v)) || variants[0];
+  const displayExplanation = showVariantExplanation || localShowExplanation;
+
   const fontSizeClass =
     fontSizeScale === 'sm' ? 'text-[14.5px]' :
     fontSizeScale === 'lg' ? 'text-[18px]' : 'text-[16px]';
@@ -240,6 +269,77 @@ export const ExerciseRenderer: React.FC<Props> = ({
           )}
         </div>
       </div>
+
+      {/* Barra Interativa de Variantes de Layout (A / B / C) + Explicação Pedagógica */}
+      {variants.length > 0 && (
+        <div className="no-print mb-3 pb-2.5 border-b border-slate-200/80 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1 mr-1">
+                <Layers className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                <span>Variantes de Layout:</span>
+              </span>
+              {variants.map((v) => {
+                const active = activeVariant?.id === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => onApplyVariant?.(exercise.id, v.applyToExercise(exercise))}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#1E3A8A] text-white shadow-2xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {v.badge}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setLocalShowExplanation(!localShowExplanation)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                displayExplanation
+                  ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>{displayExplanation ? 'Ocultar Explicação do Layout' : 'Explicação deste Layout'}</span>
+            </button>
+          </div>
+
+          {displayExplanation && activeVariant && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-[#1E3A8A]">
+                  {activeVariant.badge} — {activeVariant.title}
+                </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  Componente: {activeVariant.targetType}
+                </span>
+              </div>
+              <p className="text-slate-700 leading-relaxed">
+                <strong className="text-slate-900">Porquê este layout (DUA):</strong>{' '}
+                {activeVariant.pedagogicalReason}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 pt-0.5">
+                <span>
+                  <strong className="text-slate-800">Quando usar:</strong> {activeVariant.recommendedFor}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <strong className="text-slate-800">Regras CSS:</strong>{' '}
+                  {activeVariant.graphicDesignRules.join(' · ')}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Pista de Apoio DUA (DL 54/2018) */}
       {exercise.duaHint && (
