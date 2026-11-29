@@ -1,12 +1,20 @@
 import React from 'react';
 import { Exercise } from '../../types/worksheet';
+import { renderFormattedContent } from '../../utils/math-renderer';
 
 interface Props {
   exercise: Exercise;
   fontSizeClass: string;
+  isEditMode?: boolean;
+  onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
 }
 
-export const DrawingCreativeView: React.FC<Props> = ({ exercise, fontSizeClass }) => {
+export const DrawingCreativeView: React.FC<Props> = ({
+  exercise,
+  fontSizeClass,
+  isEditMode = false,
+  onUpdateExercise
+}) => {
   const content = exercise?.content || {};
   const drawingPrompt = typeof content.drawingPrompt === 'string' ? content.drawingPrompt : '';
   const boxHeight = content.boxHeight || 'normal';
@@ -15,11 +23,28 @@ export const DrawingCreativeView: React.FC<Props> = ({ exercise, fontSizeClass }
     boxHeight === 'compact' ? 'h-32' :
     boxHeight === 'large' ? 'h-56' : 'h-44';
 
+  const handleUpdateContent = (updates: any) => {
+    if (!onUpdateExercise) return;
+    onUpdateExercise(exercise.id, {
+      content: {
+        ...content,
+        ...updates
+      }
+    });
+  };
+
   return (
     <div className="space-y-2">
-      {drawingPrompt && (
-        <div className={`italic font-medium ${fontSizeClass}`}>
-          ✏️ {drawingPrompt}
+      {(drawingPrompt || isEditMode) && (
+        <div
+          contentEditable={isEditMode}
+          suppressContentEditableWarning
+          onBlur={(e) => handleUpdateContent({ drawingPrompt: e.currentTarget.innerText.replace(/^✏️\s*/, '') })}
+          className={`italic font-medium ${fontSizeClass} ${
+            isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 cursor-text' : ''
+          }`}
+        >
+          ✏️ {renderFormattedContent(drawingPrompt || (isEditMode ? 'Clica para escrever a instrução de desenho...' : ''), false, isEditMode)}
         </div>
       )}
 

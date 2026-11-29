@@ -3,8 +3,104 @@ import type {
   MathCalculationItem,
   MatchingPair,
   VisualDiagramType,
-  MultimodalSummary
+  MultimodalSummary,
+  Subject,
+  GradeLevel
 } from '../types/worksheet.ts';
+
+export interface PedagogoMetadata {
+  title?: string;
+  subtitle?: string;
+  introBanner?: string;
+  subject?: Subject;
+  grade?: GradeLevel;
+}
+
+function stripDecorAndMarkdown(raw: string): string {
+  return raw
+    .replace(/^(?:>\s*)+/, '')
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`/g, '')
+    .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/gu, '')
+    .trim();
+}
+
+function normalizeForInference(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Extrai metadados estruturais (título, objetivo, introdução, disciplina e ano)
+ * de uma ficha Markdown exportada do Pedagogo.ai sem deixar valores antigos em cache.
+ */
+export function extractPedagogoMetadata(rawText: string): PedagogoMetadata {
+  if (!rawText || !rawText.trim()) return {};
+  const text = rawText.replace(/\r\n/g, '\n');
+
+  const h1Match = text.match(/^#\s+(.+)$/m);
+  const title = h1Match ? stripDecorAndMarkdown(h1Match[1]) || undefined : undefined;
+
+  const subtitleMatch = text.match(/^(?:>\s*)?(?:🎯\s*)?\*{0,2}(Vou aprender\b[^\n]+)$/im);
+  const subtitle = subtitleMatch ? stripDecorAndMarkdown(subtitleMatch[1]) || undefined : undefined;
+
+  let introBanner: string | undefined;
+  const aeMatch = text.match(/^(?:>\s*)?(?:📚\s*)?\*{0,2}(Aprendizagens?\s+Essencia(?:l|is)\s*:[^\n]+)$/im);
+  if (aeMatch) {
+    introBanner = stripDecorAndMarkdown(aeMatch[1]) || undefined;
+  } else {
+    const lines = text.split('\n');
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || /^[-_=═]{3,}$/.test(trimmed) || /^#/.test(trimmed) || /^</.test(trimmed)) {
+        if (/^##\s+/.test(trimmed)) break;
+        continue;
+      }
+      const clean = stripDecorAndMarkdown(trimmed);
+      if (/^(?:exerc[íi]cio|quest[ãa]o|grupo)?\s*\d+(?:\.\d+)?\s*[º\.\)]/i.test(clean)) break;
+      if (/^Olá,\s+(?:turma|exploradores|alunos|amigos|campeões|guardiões)\b/i.test(clean)) {
+        introBanner = clean;
+        break;
+      }
+    }
+  }
+
+  let grade: GradeLevel | undefined;
+  const gradeMatch = text.match(/\b([1-4])\s*\.?\s*[º°]\s*ano\b/i);
+  if (gradeMatch) {
+    grade = `${gradeMatch[1]}º Ano` as GradeLevel;
+  }
+
+  const normalized = normalizeForInference(text);
+  let subject: Subject | undefined;
+  if (
+    /\b(?:portugues|missao de escrita|diario de misterios|texto narrativo|redacao|vocabulario|ortografia|gramatica|compreensao da leitura)\b/.test(
+      normalized
+    )
+  ) {
+    subject = 'Português';
+  } else if (
+    /\b(?:matematica|fracao|fracoes|multiplicacao|divisao|calculo|geometria|reta numerica|perimetro|area)\b/.test(
+      normalized
+    )
+  ) {
+    subject = 'Matemática';
+  } else if (
+    /\b(?:estudo do meio|dinastia|corpo humano|sistema digestivo|sistema respiratorio|planetas|relevo)\b/.test(
+      normalized
+    )
+  ) {
+    subject = 'Estudo do Meio';
+  } else if (/\b(?:ingles|english)\b/.test(normalized)) {
+    subject = 'Inglês';
+  }
+
+  return { title, subtitle, introBanner, subject, grade };
+}
 
 /**
  * Calcula o resumo multimodal dos elementos visuais ricos detetados num documento
@@ -49,17 +145,126 @@ export function computeMultimodalSummary(exercises: Exercise[]): MultimodalSumma
   };
 }
 
+function cleanImportedMarkdownForParser(rawText: string): string[] {
+  let text = rawText
+    .replace(/\r\n/g, '\n')
+    // Cortar a secção final do professor / soluções antes de enviar para a folha do aluno
+    .replace(
+      /\n(?:#{1,3}\s*|\*{2}\s*)(?:✅\s*)?(?:Soluç(?:ões|ão)|Critérios de Correção|Grelha de Correção|Guia Rápido de Correção|Guia do Professor|Respostas Corretas|═+\s*GUIA DO PROFESSOR)[\s\S]*$/i,
+      ''
+    )
+    // Remover blocos de código (manipulativos / mermaid / svg) e marcadores HTML de página
+    .replace(/```[\s\S]*?```/g, '\n')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, '\n')
+    .replace(/<div\s+class=["']page-break["'][^>]*>[\s\S]*?<\/div>/gi, '\n')
+    // Preservar caixa de desenho HTML do Pedagogo.ai antes de remover tags <div>
+    .replace(/<div[^>]*>\s*<\/div>/gi, '')
+    .replace(
+      /<div\b[^>]*>[\s\S]*?(?:Espaço para o Desenho|Desenho ou Retrato)[\s\S]*?<\/div>/gi,
+      '\n## Espaço para o Desenho ou Retrato-Robô\nDesenha ao teu estilo ou ao estilo cartoon misterioso!\n'
+    )
+    .replace(/<span\s+class=["']arasaac-tag["'][^>]*>([\s\S]*?)<\/span>/gi, '$1')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?(?:span|div|strong|em|b|i|u|p)\b[^>]*>/gi, '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+
+  const rawLines = text.split('\n');
+  const stripLeadingDecor = (s: string): string =>
+    s
+      .replace(/^(?:>\s*)+/, '')
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]+\s*/gu, '')
+      .trim();
+
+  const isMetadataLine = (clean: string): boolean => {
+    const normalized = clean.replace(/^#{1,6}\s*/, '').replace(/\*{1,3}|`/g, '').trim();
+    return (
+      /^(?:[🎯📚⚠️💡✅⏱️🧭]+\s*)?(?:Vou aprender\b|Aprendizagens? Essencia(?:l|is)\s*:|Base Prévia\s*:|Recomendação específica\s*:|Ações DUA\s*:|Cuidados no enunciado\s*:|Diferenciação DUA\s*:|Verificação (?:Simbólica|matemática)\b|Olá,?\s*colega!?)/i.test(
+        clean
+      ) ||
+      /^(?:R:\s*)?✎?\s*[_-]{5,}$/i.test(normalized) ||
+      /^(?:[🟢🔵🟣🟡🟠🔴📖📋🏷️]+\s*)?(?:N[íi]vel\s*[123]\b|Exemplo Resolvido\b|Teste Justo\b|Figuras e s[íi]mbolos\s*:\s*ARASAAC)/i.test(
+        normalized
+      )
+    );
+  };
+
+  const isSectionDividerMetadata = (cleanHeading: string): boolean => {
+    const normalized = cleanHeading.replace(/\*{1,3}|`/g, '').trim();
+    return (
+      /^(?:N[íi]vel\s*[123]\b|Exemplo Resolvido\b|Teste Justo\b|Soluç(?:ões|ão)\b|Crit[ée]rios de Corre[çc][ãa]o\b|Grelha de Corre[çc][ãa]o\b|Guia do Professor\b)/i.test(
+        normalized
+      ) || /^«/.test(normalized)
+    );
+  };
+
+  const hasExplicitNumberedHeader = rawLines.some((l) => {
+    const c = stripLeadingDecor(l.trim());
+    return /^(?:exerc[íi]cio|quest[ãa]o|grupo)?\s*\d+(?:\.\d+)?\s*[º\.\)]/i.test(c);
+  });
+
+  const hasSectionHeaders = rawLines.some((l) => {
+    const t = l.trim();
+    return /^##\s+/.test(t) && !isSectionDividerMetadata(stripLeadingDecor(t));
+  });
+
+  const cleaned: string[] = [];
+  let seenNumbered = false;
+  let seenSection = false;
+
+  for (const originalLine of rawLines) {
+    let line = originalLine.trim();
+    if (!line || /^[-_=═]{3,}$/.test(line) || /^>+$/.test(line)) continue;
+
+    const isTopHeading = /^#\s+/.test(line);
+    const isH2Heading = /^##\s+/.test(line);
+    line = line
+      .replace(/^(?:>\s*)+/, '')
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^\s*[-*•]\s+(?=\*\*|Aprendizag|Vou aprender)/i, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]+\s*/gu, '')
+      .trim();
+
+    if (!line || /^[-_=═]{3,}$/.test(line)) continue;
+    if (isMetadataLine(line)) continue;
+
+    const isNumbered = /^(?:exerc[íi]cio|quest[ãa]o|grupo)?\s*(?:\d+(?:\.\d+)?|[IVX]+)\s*(?:[º\.\)]|\s*[-–—]\s)/i.test(line);
+    if (isNumbered) seenNumbered = true;
+
+    // Ignorar cabeçalho/preâmbulo inicial antes da primeira secção ou pergunta numerada
+    if (!seenNumbered && !seenSection) {
+      if ((hasExplicitNumberedHeader || hasSectionHeaders) && isTopHeading) continue;
+      if (/^Olá,\s+(?:turma|exploradores|alunos|amigos|campeões|guardiões)\b/i.test(line)) continue;
+      if (/^(?:Guardião Responsável|Nível Escolar|Ecossistema|Disciplina|Tema)\s*:/i.test(line)) continue;
+      if (/^«.*»$/.test(line)) continue;
+    }
+
+    if (!hasExplicitNumberedHeader && hasSectionHeaders && isH2Heading && !isSectionDividerMetadata(line)) {
+      seenSection = true;
+      cleaned.push(`@@SECTION@@ ${line}`);
+      continue;
+    }
+
+    cleaned.push(line);
+  }
+
+  return cleaned;
+}
+
 /**
  * Motor Determinístico de Formatação e Estruturação Visual (Zero Invenção de Conteúdo).
  * Suporta texto simples, tabelas Markdown (| Col 1 | Col 2 |), pares inline [opção1 / opção2],
- * bancos de palavras, escolha múltipla e cálculos.
+ * bancos de palavras, escolha múltipla, secções temáticas (##) e cálculos.
  */
 export function parseRawTextToExercises(rawText: string): Exercise[] {
   if (!rawText || !rawText.trim()) {
     return [];
   }
 
-  const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = cleanImportedMarkdownForParser(rawText);
   const exerciseBlocks: { title: string; lines: string[]; number: string }[] = [];
   
   let currentBlock: { title: string; lines: string[]; number: string } | null = null;
@@ -68,6 +273,19 @@ export function parseRawTextToExercises(rawText: string): Exercise[] {
   const headerRegex = /^(?:exerc[íi]cio|quest[ãa]o|grupo)?\s*(\d+(?:\.\d+)?|[IVX]+)\s*(?:[º\.\)]|\s*[-–—]\s*(?=[a-záàâãéèêíóòôõúçA-Z]))\s*[:\.]?\s*(.*)$/i;
 
   for (const line of lines) {
+    if (line.startsWith('@@SECTION@@ ')) {
+      if (currentBlock) {
+        exerciseBlocks.push(currentBlock);
+      }
+      currentBlock = {
+        number: `${counter}.`,
+        title: line.slice('@@SECTION@@ '.length).trim(),
+        lines: []
+      };
+      counter++;
+      continue;
+    }
+
     const match = line.match(headerRegex);
     if (match) {
       if (currentBlock) {
@@ -99,8 +317,12 @@ export function parseRawTextToExercises(rawText: string): Exercise[] {
     exerciseBlocks.push(currentBlock);
   }
 
+  const numbers = exerciseBlocks.map((b) => String(b.number || '').trim());
+  const hasRestartedNumbering = numbers.length > 1 && new Set(numbers).size < numbers.length;
+
   return exerciseBlocks.map((block, idx) => {
-    return classifyAndFormatExercise(block.number, block.title, block.lines, idx);
+    const finalNumber = hasRestartedNumbering ? `${idx + 1}.` : block.number;
+    return classifyAndFormatExercise(finalNumber, block.title, block.lines, idx);
   });
 }
 
@@ -191,6 +413,8 @@ function classifyAndFormatExercise(
     combinedText.includes('desenha') ||
     combinedText.includes('ilustra') ||
     combinedText.includes('faz um desenho') ||
+    combinedText.includes('espaço para o desenho') ||
+    combinedText.includes('retrato-robô') ||
     combinedText.includes('pinta a') ||
     combinedText.includes('pinta o')
   ) {
@@ -203,6 +427,90 @@ function classifyAndFormatExercise(
       content: {
         drawingPrompt: bodyLines.join(' '),
         boxHeight: combinedText.includes('grande') ? 'large' : 'normal'
+      }
+    };
+  }
+
+  // 1.B Produção Escrita Longa (Diário de Campo / Redação Final)
+  const titleLower = title.toLowerCase();
+  if (
+    /diário de campo|redação final|escreve a tua história|produção escrita|texto final/i.test(
+      titleLower
+    )
+  ) {
+    return {
+      id: `ex-${Date.now()}-${index}`,
+      number,
+      title,
+      type: 'free_response',
+      visualDiagram: detectRecommendedDiagram(combinedText, 'free_response'),
+      content: {
+        questionPrompt:
+          bodyLines.join('\n') ||
+          'Escreve o teu texto com parágrafos claros, maiúsculas e pontuação correta.',
+        responseLinesCount: 8
+      }
+    };
+  }
+
+  // 1.C Banco de Vocabulário & Pistas Sensoriais (sem tabela)
+  if (/banco de vocabulário|pistas sensoriais|palavras-chave/i.test(titleLower)) {
+    const contextLines: string[] = [];
+    const wordItems: string[] = [];
+    for (const l of bodyLines) {
+      if (/^regra de ouro|^usa pelo menos|^deves usar/i.test(l.trim())) {
+        contextLines.push(l.trim());
+        continue;
+      }
+      const cleanedItem = l
+        .replace(/^\s*[-*•]\s*/, '')
+        .replace(/^\s*\[\s*[xX ]?\s*\]\s*/, '')
+        .trim();
+      if (!cleanedItem) continue;
+      if (/[·;]/.test(cleanedItem) && cleanedItem.split(/[·;]/).length >= 2) {
+        cleanedItem
+          .split(/[·;]/)
+          .map(w => w.replace(/^\s*\[\s*[xX ]?\s*\]\s*/, '').trim())
+          .filter(Boolean)
+          .forEach(w => wordItems.push(w));
+      } else {
+        wordItems.push(cleanedItem);
+      }
+    }
+
+    if (wordItems.length > 0) {
+      return {
+        id: `ex-${Date.now()}-${index}`,
+        number,
+        title,
+        type: 'fill_blank',
+        content: {
+          contextText: contextLines.join(' ') || undefined,
+          wordBank: wordItems,
+          sentencesWithBlanks:
+            contextLines.length > 0
+              ? []
+              : ['Usa pelo menos 3 destas palavras na tua produção escrita.']
+        }
+      };
+    }
+  }
+
+  // 1.D Guia de Planeamento Rápido / Método OMP+A
+  if (/guia de planeamento|método omp\+a/i.test(titleLower)) {
+    const subQuestions = bodyLines
+      .map(l => l.replace(/^\s*[-*•]\s*/, '').trim())
+      .filter(Boolean);
+    return {
+      id: `ex-${Date.now()}-${index}`,
+      number,
+      title,
+      type: 'free_response',
+      visualDiagram: detectRecommendedDiagram(combinedText, 'free_response'),
+      content: {
+        questionPrompt: subQuestions.length === 0 ? bodyLines.join('\n') : '',
+        subQuestions: subQuestions.length > 0 ? subQuestions : undefined,
+        responseLinesCount: 4
       }
     };
   }

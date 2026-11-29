@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   parseRawTextToExercises,
   normalizeExercises,
-  computeMultimodalSummary
+  computeMultimodalSummary,
+  extractPedagogoMetadata
 } from './parser';
 import { STARTER_TEMPLATES } from './pt-curriculum';
 
@@ -118,3 +119,91 @@ test('getVariantsForExercise provides 3 distinct pedagogical layout variants wit
   assert.ok(md.includes('Questão 3'));
 });
 
+test('parseRawTextToExercises strips pedagogo.ai DUA banners, inline svg, answer blanks and renumbers across levels', () => {
+  const pedagogoMarkdown = [
+    '## 🟢 Nível 1 — Apoio Guiado',
+    '📖 Exemplo Resolvido: 10 + 5 = 15',
+    '<svg width="120" height="40"><rect width="40" height="20" /></svg>',
+    '1. Soma as centenas: quanto é 300 + 200?',
+    '✎ ________',
+    'R: ______',
+    '## 🔵 Nível 2 — Consolidação',
+    '1. Completa a sequência numérica: 5, 10, 15, ___, ___.',
+    '📋 Teste Justo: explica como descobriste a regra.',
+    'Figuras e símbolos: ARASAAC (CC BY-NC-SA)',
+    '## ✅ Soluções',
+    '1. 500 | 2. 20, 25'
+  ].join('\n');
+
+  const exercises = parseRawTextToExercises(pedagogoMarkdown);
+  assert.equal(exercises.length, 2);
+  assert.equal(exercises[0].number, '1.');
+  assert.equal(exercises[1].number, '2.');
+
+  const serialized = JSON.stringify(exercises);
+  assert.ok(!serialized.includes('<svg'));
+  assert.ok(!serialized.includes('Exemplo Resolvido'));
+  assert.ok(!serialized.includes('Teste Justo'));
+  assert.ok(!serialized.includes('ARASAAC'));
+  assert.ok(!serialized.includes('✎'));
+  assert.ok(!serialized.includes('500 | 2.'));
+});
+
+test('extractPedagogoMetadata and parseRawTextToExercises split section-based Missao de Escrita cleanly', () => {
+  const missionMd = [
+    'Olá, turma! Prontos para uma nova aventura na nossa querida Ria Formosa? O Professor Hippocampus tem um desafio muito especial para os Guardiões do 4.º ano!',
+    '',
+    '# 📜 DIÁRIO DE MISTÉRIOS DA RIA FORMOSA · MISSÃO DE ESCRITA',
+    '**Guardião Responsável:** Prof. Hippocampus (Detetive das Pradarias Marinhas)',
+    '**Nível Escolar:** 4.º Ano | **Ecossistema:** Ria Formosa (Escola Azul)',
+    '',
+    '## 🧭 Desafio de Investigação: O Mistério da Pradaria Escondida',
+    '> "Um som estranho ecoou na maré baixa junto à Ilha da Culatra."',
+    '',
+    '## 🧰 Banco de Vocabulário & Pistas Sensoriais',
+    '*Regra de Ouro do Guardião: Deves usar pelo menos 3 destas palavras na tua história!*',
+    '- [ ] maré vaza',
+    '- [ ] sapal',
+    '- [ ] cavalo-marinho',
+    '- [ ] luminescência',
+    '',
+    '## 🗺️ Guia de Planeamento Rápido (Método OMP+A)',
+    '- **O — Onde e Quando:** Em que ilha decorre a aventura?',
+    '____________________________________________________',
+    '- **M — Mistério / Criatura:** Quem foi descoberto?',
+    '____________________________________________________',
+    '',
+    '## ✍️ O Teu Diário de Campo (Redação Final)',
+    '*(Escreve com parágrafos claros, usa maiúsculas e pontuação correta)*',
+    '____________________________________________________',
+    '____________________________________________________',
+    '',
+    '<div style="border: 2px dashed #94a3b8; padding: 18px;">',
+    '  ✏️ <strong>Espaço para o Desenho ou Retrato-Robô da Criatura / Pista:</strong><br/>',
+    '  <em>(Desenha ao teu estilo ou ao estilo cartoon misterioso!)</em>',
+    '  <div style="height: 120px;"></div>',
+    '</div>',
+    '',
+    '## 🔍 Grelha de Autoavaliação do Guardião (Checklist DUA)',
+    '| Critério de Qualidade | Consegui? | Nota do Guardião |',
+    '| :--- | :---: | :--- |',
+    '| **Pontuação e Parágrafos** | [ ] Sim | Comecei as frases com maiúsculas? |',
+    '| **Vocabulário da Ria** | [ ] Sim | Usei 3 palavras do banco? |'
+  ].join('\n');
+
+  const meta = extractPedagogoMetadata(missionMd);
+  assert.match(meta.title || '', /DIÁRIO DE MISTÉRIOS DA RIA FORMOSA/);
+  assert.equal(meta.subject, 'Português');
+  assert.equal(meta.grade, '4º Ano');
+  assert.match(meta.introBanner || '', /^Olá, turma!/);
+
+  const exercises = parseRawTextToExercises(missionMd);
+  assert.ok(exercises.length >= 5, `Esperava >= 5 blocos distintos, obtido ${exercises.length}`);
+  assert.ok(!exercises[0].title.startsWith('Olá, turma!'), 'A saudação não deve virar Exercício 1');
+  assert.ok(exercises.some((e) => e.type === 'drawing_creative'), 'Deve incluir bloco drawing_creative');
+  assert.ok(exercises.some((e) => e.type === 'table_activity'), 'Deve incluir bloco table_activity da autoavaliação');
+  const writingBlock = exercises.find((e) => e.title.includes('Diário de Campo'));
+  assert.ok(writingBlock, 'Deve incluir bloco do Diário de Campo');
+  assert.equal(writingBlock?.type, 'free_response');
+  assert.ok((writingBlock?.content.responseLinesCount || 0) >= 6, 'Bloco de redação deve ter >= 6 linhas');
+});

@@ -518,6 +518,16 @@
   gap: 10px;
 }
 
+.exercise-alt-tone {
+  border-left: 4px solid var(--accent) !important;
+  border-color: var(--accent-border) !important;
+}
+
+.photocopy-pb .exercise-alt-tone {
+  border-left-color: #1e293b !important;
+  border-color: #475569 !important;
+}
+
 @media print {
   .clean-header,
   .sec-head,

@@ -51,6 +51,7 @@ interface Props {
   isEditMode?: boolean;
   showSolutions?: boolean;
   cardStyle?: 'classic' | 'tabbed';
+  alternatingTone?: { accent: string; soft: string; border: string; tint: string };
   onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
   showVariantExplanation?: boolean;
   teacherKeyMode?: boolean;
@@ -79,6 +80,7 @@ export const ExerciseRenderer: React.FC<Props> = ({
   isEditMode = false,
   showSolutions = false,
   cardStyle = 'tabbed',
+  alternatingTone,
   onUpdateExercise,
   showVariantExplanation = false,
   teacherKeyMode = false,
@@ -129,11 +131,27 @@ export const ExerciseRenderer: React.FC<Props> = ({
   const content = exercise?.content || {};
 
   const isTabbed = cardStyle === 'tabbed';
+  const altStyle =
+    alternatingTone && themeColor !== 'mono'
+      ? ({
+          '--accent': alternatingTone.accent,
+          '--accent-soft': alternatingTone.soft,
+          '--accent-border': alternatingTone.border,
+          '--accent-tint': alternatingTone.tint,
+          '--neuro-accent': alternatingTone.accent,
+          '--neuro-accent-soft': alternatingTone.soft,
+          '--neuro-surface-tint': alternatingTone.soft,
+          '--neuro-border': alternatingTone.border,
+        } as React.CSSProperties)
+      : undefined;
 
   return (
     <div
       data-no-break="true"
+      style={altStyle}
       className={`exercise-card exercise-avoid-break relative group transition-all duration-150 print:border-slate-800 print:shadow-none ${
+        altStyle ? 'exercise-alt-tone ' : ''
+      }${
         isTabbed
           ? 'exercise-card-tabbed p-3.5 sm:p-4 print:p-3'
           : 'border-[1.5px] rounded-xl p-3.5 sm:p-4 print:p-2.5 print:my-1.5 print:rounded-lg'

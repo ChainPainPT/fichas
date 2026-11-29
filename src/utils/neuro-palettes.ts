@@ -1,4 +1,4 @@
-import { NeuroPaletteId, WorksheetConfig } from '../types/worksheet';
+import { AlternatingPaletteId, NeuroPaletteId, WorksheetConfig } from '../types/worksheet';
 
 export interface NeuroPaletteSpec {
   id: NeuroPaletteId;
@@ -116,4 +116,112 @@ export function getNeuroPalette(id?: NeuroPaletteId): NeuroPaletteSpec {
     return NEURO_PALETTES[id];
   }
   return NEURO_PALETTES.creme_aveia;
+}
+
+export interface AlternatingTone {
+  accent: string;
+  soft: string;
+  border: string;
+  tint: string;
+}
+
+export interface AlternatingPaletteSpec {
+  id: Exclude<AlternatingPaletteId, 'none'>;
+  name: string;
+  shortName: string;
+  benefit: string;
+  recommendedFor: string;
+  paperBg: string;
+  anchor: AlternatingTone;
+  toneA: AlternatingTone;
+  toneB: AlternatingTone;
+}
+
+export const ALTERNATING_PALETTES: Record<Exclude<AlternatingPaletteId, 'none'>, AlternatingPaletteSpec> = {
+  atlantico_ambar: {
+    id: 'atlantico_ambar',
+    name: 'Atlântico & Âmbar',
+    shortName: 'Atlântico & Âmbar',
+    benefit: 'Contraste frio ↔ quente imediato entre perguntas consecutivas, 100% seguro para daltonismo.',
+    recommendedFor: '1.º Ciclo geral, Questões de Aula e fichas mistas',
+    paperBg: '#ffffff',
+    anchor: { accent: '#1e3a8a', soft: '#eff6ff', border: '#93c5fd', tint: '#dbeafe' },
+    toneA: { accent: '#0d9488', soft: '#f0fdfa', border: '#5eead4', tint: '#ccfbf1' },
+    toneB: { accent: '#b45309', soft: '#fffbeb', border: '#fcd34d', tint: '#fef3c7' }
+  },
+  indigo_carmim: {
+    id: 'indigo_carmim',
+    name: 'Índigo & Carmim Editorial',
+    shortName: 'Índigo & Carmim',
+    benefit: 'Calor editorial elegante sem conflito verde/vermelho, separando áreas ou subquestões.',
+    recommendedFor: 'Português, História / Estudo do Meio e fichas interdisciplinares',
+    paperBg: '#ffffff',
+    anchor: { accent: '#1e293b', soft: '#f8fafc', border: '#cbd5e1', tint: '#e2e8f0' },
+    toneA: { accent: '#1e3a8a', soft: '#eff6ff', border: '#93c5fd', tint: '#dbeafe' },
+    toneB: { accent: '#be123c', soft: '#fff1f2', border: '#fda4af', tint: '#ffe4e6' }
+  },
+  petroleo_violeta: {
+    id: 'petroleo_violeta',
+    name: 'Petróleo & Violeta Sereno',
+    shortName: 'Petróleo & Violeta',
+    benefit: 'Harmonia fria de baixo ruído visual para alternância calma sem sobrecarga.',
+    recommendedFor: 'PHDA, foco prolongado e Inglês / Expressões',
+    paperBg: '#ffffff',
+    anchor: { accent: '#1e293b', soft: '#f8fafc', border: '#cbd5e1', tint: '#e2e8f0' },
+    toneA: { accent: '#0d9488', soft: '#f0fdfa', border: '#5eead4', tint: '#ccfbf1' },
+    toneB: { accent: '#5b21b6', soft: '#f5f3ff', border: '#c4b5fd', tint: '#ede9fe' }
+  },
+  salvia_terracota: {
+    id: 'salvia_terracota',
+    name: 'Sálvia & Terracota Suave',
+    shortName: 'Sálvia & Terracota',
+    benefit: 'Fundo creme aveia anti-encandeamento com tons orgânicos suaves.',
+    recommendedFor: 'Dislexia, Síndrome de Irlen e leitura prolongada',
+    paperBg: '#fdfbf7',
+    anchor: { accent: '#2d5a4c', soft: '#eaf2ed', border: '#94a3b8', tint: '#dce9e1' },
+    toneA: { accent: '#2d5a4c', soft: '#eaf2ed', border: '#84a98c', tint: '#d8e7de' },
+    toneB: { accent: '#845034', soft: '#f7efe9', border: '#d4a373', tint: '#eeddd0' }
+  },
+  nevoeiro_ocre: {
+    id: 'nevoeiro_ocre',
+    name: 'Nevoeiro Nórdico & Ocre',
+    shortName: 'Nevoeiro & Ocre',
+    benefit: 'Papel azul-acinzentado neutro com alternância analítica clara.',
+    recommendedFor: 'Matemática, Raciocínio Lógico e grelhas C.R.A.',
+    paperBg: '#f6f9fc',
+    anchor: { accent: '#334e68', soft: '#ebf1f6', border: '#9fb3c8', tint: '#d9e2ec' },
+    toneA: { accent: '#334e68', soft: '#ebf1f6', border: '#9fb3c8', tint: '#d9e2ec' },
+    toneB: { accent: '#9a5b13', soft: '#fef7ec', border: '#e9b949', tint: '#fcefc7' }
+  },
+  grafite_pb: {
+    id: 'grafite_pb',
+    name: 'Grafite & Fotocópia P&B',
+    shortName: 'Grafite P&B',
+    benefit: 'Alto contraste monocromático com diferenciação subtil de tons para fotocópia.',
+    recommendedFor: 'Fotocopiadora escolar P&B e minimalismo sensorial',
+    paperBg: '#ffffff',
+    anchor: { accent: '#1e293b', soft: '#f8fafc', border: '#475569', tint: '#f1f5f9' },
+    toneA: { accent: '#1e293b', soft: '#f8fafc', border: '#475569', tint: '#f1f5f9' },
+    toneB: { accent: '#475569', soft: '#f1f5f9', border: '#94a3b8', tint: '#e2e8f0' }
+  }
+};
+
+export const ALTERNATING_PALETTE_LIST: AlternatingPaletteSpec[] = Object.values(ALTERNATING_PALETTES);
+
+export function getAlternatingPalette(id?: AlternatingPaletteId): AlternatingPaletteSpec | null {
+  if (!id || id === 'none') return null;
+  return ALTERNATING_PALETTES[id] || null;
+}
+
+export function suggestAlternatingPalette(subject?: string): Exclude<AlternatingPaletteId, 'none'> {
+  const s = String(subject || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (/matem/.test(s)) return 'nevoeiro_ocre';
+  if (/portug/.test(s) && /(historia|estudo|meio|interdisc)/.test(s)) return 'atlantico_ambar';
+  if (/portug/.test(s)) return 'indigo_carmim';
+  if (/(estudo|meio|cidadan)/.test(s)) return 'salvia_terracota';
+  if (/(ingl|art|expres)/.test(s)) return 'petroleo_violeta';
+  return 'atlantico_ambar';
 }

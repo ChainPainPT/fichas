@@ -77,6 +77,15 @@ export type NeuroPaletteId =
   | 'lavanda_serena'
   | 'algodao_neutro';
 
+export type AlternatingPaletteId =
+  | 'none'
+  | 'atlantico_ambar'
+  | 'indigo_carmim'
+  | 'petroleo_violeta'
+  | 'salvia_terracota'
+  | 'nevoeiro_ocre'
+  | 'grafite_pb';
+
 export interface ExerciseItem {
   id: string;
   label: string;
@@ -270,6 +279,7 @@ export interface WorksheetConfig {
   showGuardianSignature: boolean;
   themeColor: 'blue' | 'emerald' | 'amber' | 'rose' | 'indigo' | 'mono';
   neuroPalette?: NeuroPaletteId;
+  alternatingPalette?: AlternatingPaletteId;
   keepSoftTintOnPrint?: boolean;
   fontFamily: 'lexend' | 'andika' | 'atkinson' | 'nunito' | 'handwriting';
   fontSizeScale: 'sm' | 'base' | 'lg';

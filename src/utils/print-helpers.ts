@@ -13,8 +13,8 @@ export interface PageBudgetEstimate {
   };
 }
 
-const USABLE_PAGE_HEIGHT_PX = 980; // A4 297mm minus margins (approx 260mm in web rendering scale)
-const HEADER_BASE_HEIGHT_PX = 130;
+const USABLE_PAGE_HEIGHT_PX = 940; // A4 297mm menos margens (área útil padrão 1.º Ciclo)
+const HEADER_BASE_HEIGHT_PX = 135; // Cabeçalho compacto padrão DGE / IAVE (32mm a 35mm)
 
 /**
  * Calculates estimated height in pixels for an exercise based on its type and density settings.
@@ -24,7 +24,7 @@ export function estimateExerciseHeight(
   density: 'compact' | 'normal' | 'relaxed' = 'normal',
   fontSize: 'sm' | 'base' | 'lg' = 'base'
 ): number {
-  let base = 80;
+  let base = 75;
   const content = exercise?.content || {};
 
   const densityMultiplier = density === 'compact' ? 0.78 : density === 'relaxed' ? 1.25 : 1.0;
@@ -34,38 +34,38 @@ export function estimateExerciseHeight(
     case 'text_comprehension': {
       const textLen = typeof content.readingText === 'string' ? content.readingText.length : 100;
       const questionsCount = Array.isArray(content.subQuestions) ? content.subQuestions.length : 2;
-      base = 120 + Math.min(textLen * 0.15, 120) + (questionsCount * 45);
+      base = 110 + Math.min(textLen * 0.15, 110) + (questionsCount * 40);
       break;
     }
     case 'math_problem':
-      base = 175;
+      base = 165;
       break;
     case 'math_calculation': {
       const calcs = Array.isArray(content.calculations) ? content.calculations.length : 3;
       const cols = exercise?.layoutCols || 3;
       const rows = Math.ceil(calcs / cols);
-      base = 80 + rows * 85;
+      base = 75 + rows * 80;
       break;
     }
     case 'matching': {
       const pairs = Array.isArray(content.matchingPairs) ? content.matchingPairs.length : 4;
-      base = 70 + pairs * 34;
+      base = 65 + pairs * 32;
       break;
     }
     case 'fill_blank': {
       const count = Array.isArray(content.sentencesWithBlanks) ? content.sentencesWithBlanks.length : 3;
-      base = 95 + count * 42;
+      base = 85 + count * 38;
       break;
     }
     case 'multiple_choice': {
       const opts = Array.isArray(content.options) ? content.options.length : 4;
       const rows = Math.ceil(opts / 2);
-      base = 85 + rows * 52;
+      base = 70 + rows * 44;
       break;
     }
     case 'true_false': {
       const stmts = Array.isArray(content.statements) ? content.statements.length : 4;
-      base = 65 + stmts * 32;
+      base = 60 + stmts * 30;
       break;
     }
     case 'calligraphy': {
@@ -129,7 +129,7 @@ export function calculatePageBudget(config: WorksheetConfig): PageBudgetEstimate
   const exercises = Array.isArray(config?.exercises) ? config.exercises : [];
 
   let currentPage = 1;
-  let currentHeightOnPage = HEADER_BASE_HEIGHT_PX + (config?.introBanner ? 60 : 0);
+  let currentHeightOnPage = HEADER_BASE_HEIGHT_PX + (config?.introBanner ? 65 : 0);
   let totalHeight = currentHeightOnPage;
 
   const exerciseHeights = exercises.map((ex) => {

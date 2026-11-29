@@ -3,18 +3,34 @@ import { Exercise } from '../../types/worksheet';
 
 interface Props {
   exercise: Exercise;
-  fontSizeClass: string;
+  fontSizeClass?: string;
+  isEditMode?: boolean;
+  onUpdateExercise?: (id: string, updates: Partial<Exercise>) => void;
 }
 
 /**
  * Norma Secção 5.C: Pauta Caligráfica Tripla (Céu 28% · Relva 44% · Terra 28%)
  * Linha de base a preto retinto e fio mínimo de 1.2pt (#475569) para fotocopiadoras.
  */
-export const CalligraphyView: React.FC<Props> = ({ exercise }) => {
+export const CalligraphyView: React.FC<Props> = ({
+  exercise,
+  isEditMode = false,
+  onUpdateExercise
+}) => {
   const content = exercise?.content || {};
   const sampleText = typeof content.sampleText === 'string' ? content.sampleText : 'O sol brilha na Ria Formosa.';
   const lineCount = Number(content.lineCount) || 3;
   const lines = Array.from({ length: Math.max(Math.min(lineCount, 8), 2) });
+
+  const handleUpdateContent = (updates: any) => {
+    if (!onUpdateExercise) return;
+    onUpdateExercise(exercise.id, {
+      content: {
+        ...content,
+        ...updates
+      }
+    });
+  };
 
   return (
     <div className="space-y-3">
@@ -29,7 +45,14 @@ export const CalligraphyView: React.FC<Props> = ({ exercise }) => {
               Pega "Bico do Pato" ✏️
             </span>
           </div>
-          <div className="font-handwriting text-2xl sm:text-3xl font-bold tracking-wide leading-snug">
+          <div
+            contentEditable={isEditMode}
+            suppressContentEditableWarning
+            onBlur={(e) => handleUpdateContent({ sampleText: e.currentTarget.innerText })}
+            className={`font-handwriting text-2xl sm:text-3xl font-bold tracking-wide leading-snug ${
+              isEditMode ? 'hover:outline hover:outline-1 hover:outline-blue-400 rounded px-1 cursor-text focus:bg-amber-50/50' : ''
+            }`}
+          >
             {sampleText}
           </div>
         </div>

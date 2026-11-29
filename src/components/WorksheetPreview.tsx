@@ -5,7 +5,7 @@ import { WorksheetFooter } from './WorksheetFooter';
 import { ExerciseRenderer } from './exercise-views/ExerciseRenderer';
 import { SelectionBubbleToolbar } from './SelectionBubbleToolbar';
 import { calculatePageBudget } from '../utils/print-helpers';
-import { getNeuroPalette } from '../utils/neuro-palettes';
+import { getAlternatingPalette, getNeuroPalette } from '../utils/neuro-palettes';
 import { getDisciplineCleanTheme } from '../utils/editorial-clean';
 import { Compass, CheckCircle2 } from 'lucide-react';
 
@@ -56,6 +56,7 @@ export const WorksheetPreview: React.FC<Props> = ({
     fontSizeScale = 'base',
     themeColor = 'blue',
     neuroPalette = 'creme_aveia',
+    alternatingPalette = 'none',
     keepSoftTintOnPrint = false,
     fontFamily = 'lexend',
     monochromePrintMode = false,
@@ -110,6 +111,7 @@ export const WorksheetPreview: React.FC<Props> = ({
   const isEco = Boolean(config.ecoTonerMode);
   const isCleanMode = config.editorialCleanMode !== false;
   const cleanTheme = getDisciplineCleanTheme(subject);
+  const altSpec = getAlternatingPalette(alternatingPalette);
 
   useEffect(() => {
     const el = sheetRef.current;
@@ -130,12 +132,63 @@ export const WorksheetPreview: React.FC<Props> = ({
 
   const neuroVars = {
     ...(cleanTheme.cssVars as Record<string, string>),
-    '--neuro-paper-bg': isCleanMode ? '#FFFFFF' : (isEco || monochromePrintMode ? '#FFFFFF' : palette.paperBg),
+    ...(altSpec && !isEco && !monochromePrintMode
+      ? {
+          '--accent': altSpec.anchor.accent,
+          '--accent-soft': altSpec.anchor.soft,
+          '--accent-border': altSpec.anchor.border,
+          '--accent-tint': altSpec.anchor.tint,
+        }
+      : {}),
+    '--neuro-paper-bg':
+      isEco || monochromePrintMode
+        ? '#FFFFFF'
+        : altSpec && altSpec.paperBg !== '#ffffff'
+        ? altSpec.paperBg
+        : isCleanMode
+        ? '#FFFFFF'
+        : palette.paperBg,
     '--neuro-card-bg': isCleanMode ? '#FFFFFF' : (isEco || monochromePrintMode ? '#FFFFFF' : palette.cardBg),
-    '--neuro-surface-tint': isCleanMode ? cleanTheme.accentSoft : (isEco ? '#FFFFFF' : (monochromePrintMode ? '#F8FAFC' : palette.surfaceTint)),
-    '--neuro-border': isCleanMode ? cleanTheme.accentBorder : (isEco ? '#000000' : (monochromePrintMode ? '#1E293B' : palette.borderCalm)),
-    '--neuro-accent': isCleanMode ? cleanTheme.accent : (isEco ? '#000000' : (monochromePrintMode ? '#0F172A' : palette.accentCalm)),
-    '--neuro-accent-soft': isCleanMode ? cleanTheme.accentSoft : (isEco ? '#FFFFFF' : (monochromePrintMode ? '#F1F5F9' : palette.accentSoftBg)),
+    '--neuro-surface-tint':
+      isEco
+        ? '#FFFFFF'
+        : monochromePrintMode
+        ? '#F8FAFC'
+        : altSpec
+        ? altSpec.anchor.soft
+        : isCleanMode
+        ? cleanTheme.accentSoft
+        : palette.surfaceTint,
+    '--neuro-border':
+      isEco
+        ? '#000000'
+        : monochromePrintMode
+        ? '#1E293B'
+        : altSpec
+        ? altSpec.anchor.border
+        : isCleanMode
+        ? cleanTheme.accentBorder
+        : palette.borderCalm,
+    '--neuro-accent':
+      isEco
+        ? '#000000'
+        : monochromePrintMode
+        ? '#0F172A'
+        : altSpec
+        ? altSpec.anchor.accent
+        : isCleanMode
+        ? cleanTheme.accent
+        : palette.accentCalm,
+    '--neuro-accent-soft':
+      isEco
+        ? '#FFFFFF'
+        : monochromePrintMode
+        ? '#F1F5F9'
+        : altSpec
+        ? altSpec.anchor.soft
+        : isCleanMode
+        ? cleanTheme.accentSoft
+        : palette.accentSoftBg,
     '--neuro-text': '#1E293B',
     minHeight: '297mm',
     width: '100%',
@@ -313,6 +366,13 @@ export const WorksheetPreview: React.FC<Props> = ({
                       totalExercises={safeExercises.length}
                       fontSizeScale={fontSizeScale}
                       themeColor={activeTheme}
+                      alternatingTone={
+                        altSpec && !isEco && !monochromePrintMode
+                          ? idx % 2 === 0
+                            ? altSpec.toneA
+                            : altSpec.toneB
+                          : undefined
+                      }
                       grade={grade}
                       accommodationProfile={accommodationProfile}
                       highlightActionVerbs={highlightActionVerbs}

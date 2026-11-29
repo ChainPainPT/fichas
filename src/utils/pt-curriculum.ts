@@ -1,6 +1,36 @@
 import type { WorksheetConfig } from '../types/worksheet.ts';
 
 export const STARTER_TEMPLATES: Record<string, WorksheetConfig> = {
+  ficha_em_branco: {
+    id: 'template-em-branco',
+    schoolName: 'Escola Básica da Lejana • Faro',
+    subject: 'Estudo do Meio',
+    grade: '4º Ano',
+    term: '1.º Ciclo do Ensino Básico • Ficha de Trabalho',
+    title: 'Ficha de Trabalho',
+    subtitle: 'Lê com atenção e responde com caligrafia cuidada.',
+    documentPages: [],
+    studentFields: {
+      showName: true,
+      showDate: true,
+      showGradeTurma: true,
+      showNumber: true
+    },
+    evaluationMode: 'none',
+    showDuaRubric: false,
+    showTeacherSignature: false,
+    showGuardianSignature: false,
+    themeColor: 'emerald',
+    neuroPalette: 'salvia_zen',
+    fontFamily: 'lexend',
+    fontSizeScale: 'base',
+    spacingDensity: 'normal',
+    monochromePrintMode: false,
+    showHolePunchGuide: true,
+    accommodationProfile: 'standard',
+    highlightActionVerbs: true,
+    exercises: []
+  },
   sistemas_corpo_humano_4ano: {
     id: 'template-em-casa-4ano',
     schoolName: 'EB DA LEJANA • FARO • ESTUDO DO MEIO 4.º ANO • TURMA 41',
@@ -25,20 +55,16 @@ export const STARTER_TEMPLATES: Record<string, WorksheetConfig> = {
       choiceBlocksCount: 3,
       fixedPageSplitsCount: 2
     },
-    selfAssessment: {
-      title: 'Autoavaliação do Explorador — Como me senti nesta missão pelo Corpo Humano?',
-      options: ['😊 Confiante', '🤔 Com algumas dúvidas', '🙋 Preciso de ajuda']
-    },
     studentFields: {
       showName: true,
       showDate: true,
       showGradeTurma: true,
       showNumber: true
     },
-    evaluationMode: 'qualitative',
-    showDuaRubric: true,
-    showTeacherSignature: true,
-    showGuardianSignature: true,
+    evaluationMode: 'none',
+    showDuaRubric: false,
+    showTeacherSignature: false,
+    showGuardianSignature: false,
     themeColor: 'emerald',
     neuroPalette: 'salvia_zen',
     fontFamily: 'lexend',
@@ -224,7 +250,7 @@ export const STARTER_TEMPLATES: Record<string, WorksheetConfig> = {
             'excretor'
           ],
           sentencesWithBlanks: [
-            'a) O Francisco Luz e os colegas da Turma 41 aprenderam na aula que os ____________ são dois órgãos em forma de feijão que filtram o sangue, pertencendo ao Sistema ____________.',
+            'a) Os alunos da Turma 41 aprenderam na aula que os ____________ são dois órgãos em forma de feijão que filtram o sangue, pertencendo ao Sistema ____________.',
             'b) No interior dos pulmões, a troca do ar que respiramos acontece em pequenas bolsas chamadas ____________ pulmonares, que fazem parte do Sistema ____________.',
             'c) Depois de mastigarmos bem a comida na hora do lanche, o bolo alimentar chega ao estômago, mistura-se com o suco gástrico e transforma-se numa papa chamada ____________.',
             'd) O órgão muscular que bate sem parar no peito de cada aluno para bombear o sangue chama-se ____________ e pertence ao Sistema ____________.'
@@ -559,6 +585,174 @@ export const STARTER_TEMPLATES: Record<string, WorksheetConfig> = {
         content: {
           drawingPrompt: 'Desenha as algas verdes, a água cristalina e o cavalo-marinho.',
           boxHeight: 'normal'
+        }
+      }
+    ]
+  },
+  oficina_frases_1_2ano: {
+    id: 'template-oficina-frases-1-2ano',
+    schoolName: 'Escola Básica da Lejana • Faro',
+    subject: 'Português',
+    grade: '2º Ano',
+    term: 'Oficina de Frases • Ordenação Sintática e Segmentação',
+    title: 'Oficina de Construção de Frases',
+    subtitle: 'Ordenar palavras, separar palavras coladas e escrever frases com sentido.',
+    documentPages: [],
+    studentFields: {
+      showName: true,
+      showDate: true,
+      showGradeTurma: true,
+      showNumber: true
+    },
+    evaluationMode: 'faces',
+    showDuaRubric: false,
+    showTeacherSignature: false,
+    showGuardianSignature: false,
+    themeColor: 'indigo',
+    neuroPalette: 'creme_aveia',
+    fontFamily: 'lexend',
+    fontSizeScale: 'base',
+    spacingDensity: 'normal',
+    monochromePrintMode: false,
+    showHolePunchGuide: true,
+    accommodationProfile: 'standard',
+    highlightActionVerbs: true,
+    exercises: [
+      {
+        id: 'of-ex1',
+        number: '1.',
+        title: 'Liga cada frase simples à ação correspondente:',
+        type: 'matching',
+        points: '25%',
+        duaTier: 'N1',
+        content: {
+          matchingPairs: [
+            { left: 'O menino lava os dentes.', right: '🪥 Higiene da manhã' },
+            { left: 'A menina lê um livro.', right: '📖 Hora da leitura' },
+            { left: 'O cão corre no jardim.', right: '🐕 Brincadeira ao ar livre' },
+            { left: 'O pássaro canta na árvore.', right: '🐦 Sons da natureza' }
+          ]
+        }
+      },
+      {
+        id: 'of-ex2',
+        number: '2.',
+        title: 'Ordena as palavras e escreve a frase certa (usa letra maiúscula e ponto final):',
+        type: 'free_response',
+        points: '25%',
+        duaTier: 'N2',
+        content: {
+          questionPrompt: 'a) mia. / gato / o   |   b) nadam / ria. / peixes / na / os   |   c) maçã. / come / a / menina / a',
+          responseLinesCount: 3
+        }
+      },
+      {
+        id: 'of-ex3',
+        number: '3.',
+        title: 'Separa as palavras que ficaram coladas e reescreve cada frase corretamente:',
+        type: 'free_response',
+        points: '25%',
+        duaTier: 'N2',
+        content: {
+          questionPrompt: 'a) Ogatomia.   |   b) EutenhoumgatochamadoTico.   |   c) Osmeninosvãoàescola.',
+          responseLinesCount: 3
+        }
+      },
+      {
+        id: 'of-ex4',
+        number: '4.',
+        title: 'Escolhe 3 palavras (pato, queijo, barco, livro, sol) e escreve uma frase para cada uma:',
+        type: 'calligraphy',
+        points: '25%',
+        duaTier: 'N3',
+        content: {
+          calligraphyPrompt: 'Escreve na pauta com atenção ao espaço entre palavras:',
+          pautaType: 'dupla',
+          lineCount: 4
+        }
+      }
+    ]
+  },
+  english_sentences_3_4ano: {
+    id: 'template-english-sentences-3-4ano',
+    schoolName: 'Escola Básica da Lejana • Faro',
+    subject: 'Inglês',
+    grade: '4º Ano',
+    term: 'English Lab • Sentence Structure & Spacing',
+    title: 'Sentences Workshop (Read, Unscramble, Fix & Write)',
+    subtitle: 'Read carefully, put the words in order, separate stuck words and write your own sentences.',
+    documentPages: [],
+    studentFields: {
+      showName: true,
+      showDate: true,
+      showGradeTurma: true,
+      showNumber: true
+    },
+    evaluationMode: 'faces',
+    showDuaRubric: false,
+    showTeacherSignature: false,
+    showGuardianSignature: false,
+    themeColor: 'blue',
+    neuroPalette: 'algodao_neutro',
+    fontFamily: 'lexend',
+    fontSizeScale: 'base',
+    spacingDensity: 'normal',
+    monochromePrintMode: false,
+    showHolePunchGuide: true,
+    accommodationProfile: 'standard',
+    highlightActionVerbs: true,
+    exercises: [
+      {
+        id: 'eng-ex1',
+        number: '1.',
+        title: 'Match each sentence to the correct daily action:',
+        type: 'matching',
+        points: '25%',
+        duaTier: 'N1',
+        content: {
+          matchingPairs: [
+            { left: 'The boy is brushing his teeth.', right: '🪥 Bathroom routine' },
+            { left: 'The boy is washing the dishes.', right: '🍽️ Helping in the kitchen' },
+            { left: 'The boy is drawing a picture.', right: '🎨 Art time' },
+            { left: 'The boy is playing the guitar.', right: '🎸 Music time' }
+          ]
+        }
+      },
+      {
+        id: 'eng-ex2',
+        number: '2.',
+        title: 'Unscramble the words to write a correct sentence (capital letter + full stop):',
+        type: 'free_response',
+        points: '25%',
+        duaTier: 'N2',
+        content: {
+          questionPrompt: 'a) meows. / cat / the   |   b) swims. / fish / the   |   c) tree. / in / the / bird / sings / a',
+          responseLinesCount: 3
+        }
+      },
+      {
+        id: 'eng-ex3',
+        number: '3.',
+        title: 'Read the stuck sentences, separate the words and rewrite them clearly:',
+        type: 'free_response',
+        points: '25%',
+        duaTier: 'N2',
+        content: {
+          questionPrompt: 'a) IhaveacatnamedTeddy.   |   b) Itisniceandsunnytoday.   |   c) Wehavetwobigdogs.',
+          responseLinesCount: 3
+        }
+      },
+      {
+        id: 'eng-ex4',
+        number: '4.',
+        title: 'Pick 3 words (cheese, duck, grapes, zebra, hat) and write 3 complete sentences:',
+        type: 'calligraphy',
+        points: '25%',
+        duaTier: 'N3',
+        content: {
+          calligraphyPrompt: 'Write neatly on the lines below:',
+          pautaType: 'dupla',
+          lineCount: 4
         }
       }
     ]
