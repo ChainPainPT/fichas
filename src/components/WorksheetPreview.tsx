@@ -5,12 +5,15 @@ import { WorksheetFooter } from './WorksheetFooter';
 import { ExerciseRenderer } from './exercise-views/ExerciseRenderer';
 import { calculatePageBudget } from '../utils/print-helpers';
 import { getNeuroPalette } from '../utils/neuro-palettes';
-import { Compass } from 'lucide-react';
+import { Compass, CheckCircle2 } from 'lucide-react';
 
 interface Props {
   config: WorksheetConfig;
   showVariantExplanation?: boolean;
+  teacherKeyMode?: boolean;
   onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
+  onOpenCropModal?: (exercise: Exercise) => void;
+  onFocusInClassroom?: (index: number) => void;
   onEditExercise?: (exercise: Exercise) => void;
   onDeleteExercise?: (id: string) => void;
   onMoveUpExercise?: (index: number) => void;
@@ -22,7 +25,10 @@ interface Props {
 export const WorksheetPreview: React.FC<Props> = ({
   config,
   showVariantExplanation = false,
+  teacherKeyMode = false,
   onApplyVariant,
+  onOpenCropModal,
+  onFocusInClassroom,
   onEditExercise,
   onDeleteExercise,
   onMoveUpExercise,
@@ -107,6 +113,21 @@ export const WorksheetPreview: React.FC<Props> = ({
         {/* Cabeçalho Escolar Oficial (DGE / IAVE / EB da Lejana) */}
         <WorksheetHeader config={{ ...config, themeColor: activeTheme }} />
 
+        {/* Banner Oficial do Guia de Correção do Professor (quando ativo) */}
+        {teacherKeyMode && (
+          <div className="my-3 p-3 rounded-xl bg-emerald-900 text-white border-2 border-emerald-500 flex flex-wrap items-center justify-between gap-2 print:bg-white print:text-black print:border-slate-900">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-emerald-300 print:text-black" />
+              <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                Guia de Correção do Professor • Soluções &amp; Critérios de Classificação
+              </span>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-md bg-emerald-700 text-emerald-50 text-xs font-extrabold print:bg-slate-900 print:text-white">
+              Cotação Total: 100 Pontos (100%)
+            </span>
+          </div>
+        )}
+
         {/* Caixa Introdutória / Motivacional do Documento (ex: "Olá, pequenos exploradores!...") */}
         {introBanner && (
           <div className="my-3.5 p-3.5 rounded-xl border-[1.5px] neuro-surface-box flex items-start gap-3 print:bg-white print:border-slate-800">
@@ -174,7 +195,10 @@ export const WorksheetPreview: React.FC<Props> = ({
                     highlightActionVerbs={highlightActionVerbs}
                     documentPages={documentPages}
                     showVariantExplanation={showVariantExplanation}
+                    teacherKeyMode={teacherKeyMode}
                     onApplyVariant={onApplyVariant}
+                    onOpenCropModal={onOpenCropModal}
+                    onFocusInClassroom={onFocusInClassroom}
                     onEdit={onEditExercise}
                     onDelete={onDeleteExercise}
                     onMoveUp={onMoveUpExercise}

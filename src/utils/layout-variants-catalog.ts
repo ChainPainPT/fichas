@@ -948,6 +948,24 @@ const applyCardsVariant = (exercise: Exercise): Exercise => ({
     page-break-inside: avoid !important;
   }
 }`
+  },
+  {
+    path: 'src/utils/docx-exporter.ts & src/utils/teacher-solutions.ts',
+    role: '6. Exportador Word Editável (.docx OpenXML) & Guia de Correção do Professor',
+    description:
+      'Gera documentos Microsoft Word (.docx) estruturados com tabelas reais, caixas de códigos e margem de furação ISO 838 (19mm), suportando tanto a Versão do Aluno como o Guia de Correção do Professor (cotações de 100 pontos e critérios).',
+    techStack: 'docx (OpenXML Builder) • Zero Server Dependency',
+    codeSnippet: `const bytes = await buildWorksheetDocxBuffer(config, teacherKeyMode);
+// Descarrega ficha-formatada-dua.docx ou ficha-guia-professor.docx`
+  },
+  {
+    path: 'src/components/InteractiveFigureCropModal.tsx & ClassroomFocusModal.tsx',
+    role: '7. Recorte Manual Interativo sobre o PDF & Modo Quadro Interativo (PHDA)',
+    description:
+      'Permite ao docente ajustar com o rato a caixa de recorte box2d [ymin, xmin, ymax, xmax] sobre a página original do PDF e projetar 1 exercício de cada vez no Quadro Interativo com Régua de Leitura DUA e Revelação de Soluções.',
+    techStack: 'React 19 + HTML5 Canvas 2D + Keyboard Navigation',
+    codeSnippet: `<InteractiveFigureCropModal figureCrop={crop} documentPages={pages} onSaveCrop={updateCrop} />
+<ClassroomFocusModal config={config} initialExerciseIndex={idx} />`
   }
 ];
 
@@ -968,19 +986,21 @@ export function generateGitHubRepoMarkdown(exercises: Exercise[]): string {
 
   return `# 🇵🇹 FichaCriativa Layout Engine — Repositório GitHub para App de Docentes (1.º Ciclo)
 
-> **Objetivo do Repositório**: Motor open-source/modular de **Design Gráfico, Adaptação DUA (Decreto-Lei n.º 54/2018), Dupla Codificação (SVG) e Paginação A4 Anti-Corte** para fichas de trabalho e avaliação do 1.º Ciclo em Portugal.
+> **Objetivo do Repositório**: Motor open-source/modular de **Design Gráfico, Adaptação DUA (Decreto-Lei n.º 54/2018), Dupla Codificação (SVG), Exportação Word (.docx) e Paginação A4 Anti-Corte** para fichas de trabalho e avaliação do 1.º Ciclo em Portugal.
 > **Regra de Ouro**: Preserva **100% do conteúdo original** enviado pelo docente (texto, tabelas, desenhos e esquemas), transformando apenas a apresentação visual, acessibilidade e paginação.
 
 ---
 
 ## 📦 1. O que deve estar no teu Repositório do GitHub?
 
-Para implementares este motor na tua aplicação para professores, estrutura o repositório com estes **6 módulos essenciais**:
+Para implementares este motor na tua aplicação para professores, estrutura o repositório com estes módulos e dependências (\`docx\`, \`mammoth\`, \`@google/genai\`, \`lucide-react\`, \`express\`, \`multer\`):
 
 \`\`\`text
 fichacriativa-layout-engine/
 ├── README.md                                  # Documentação da arquitetura e variantes DUA
+├── GITHUB_TEACHER_APP_KIT.md                  # Guia detalhado de stack, dependências e variantes
 ├── SKILL.md                                   # Regras gráficas 1.º Ciclo (para agentes IA / Claude / Cursor)
+├── package.json                               # Dependências (docx, mammoth, @google/genai, express, vite)
 ├── schemas/
 │   └── worksheet.schema.json                  # Contrato JSON estrito para extração multimodal
 ├── prompts/
@@ -991,9 +1011,14 @@ fichacriativa-layout-engine/
 │   ├── utils/
 │   │   ├── parser.ts                          # Normalizador determinístico + Detetor de Tabelas Markdown
 │   │   ├── layout-variants-catalog.ts         # Motor de Variantes (1 Exercício -> 3 Layouts DUA com explicação)
+│   │   ├── teacher-solutions.ts               # Guia de Correção do Professor (100 pontos + Critérios)
+│   │   ├── docx-exporter.ts                   # Exportador Microsoft Word Editável (.docx OpenXML)
 │   │   ├── neuro-palettes.ts                  # 6 Paletas Neuro-Acolhedoras (Dislexia, PHDA, Conforto Visual)
 │   │   └── print-helpers.ts                   # Cálculo de orçamento A4 (257mm) e anti-orfandade
 │   └── components/
+│       ├── InteractiveFigureCropModal.tsx     # Ajuste Manual da Caixa de Recorte sobre o PDF (Drag & Sliders)
+│       ├── ClassroomFocusModal.tsx            # Modo Quadro Interativo / Foco de Aula (Régua Leitura + Soluções)
+│       ├── GitHubVariantsStudioModal.tsx      # Estúdio de Variantes & Exportação GitHub
 │       ├── exercise-views/
 │       │   ├── TableActivityView.tsx          # Tabelas HTML + Legendas Lado-a-Lado + Caixa de Respostas
 │       │   ├── VisualObservationView.tsx      # Figura Recortada do PDF + Grelha Causa-Efeito

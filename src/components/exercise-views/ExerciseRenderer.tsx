@@ -17,7 +17,8 @@ import { CodeMatchingView } from './CodeMatchingView';
 import { CroppedPdfFigure } from './CroppedPdfFigure';
 import { PedagogicalSvgDiagrams } from '../svg-diagrams/PedagogicalSvgDiagrams';
 import { renderWithHighlightedVerbs } from '../../utils/typography-enhancer';
-import { getVariantsForExercise, type ExerciseVariantOption } from '../../utils/layout-variants-catalog';
+import { getVariantsForExercise, isVariantActive } from '../../utils/layout-variants-catalog';
+import { getExerciseSolutionInfo } from '../../utils/teacher-solutions';
 import {
   ArrowUp,
   ArrowDown,
@@ -27,7 +28,10 @@ import {
   SplitSquareVertical,
   Lightbulb,
   Layers,
-  BookOpen
+  BookOpen,
+  Crop,
+  Monitor,
+  CheckCircle2
 } from 'lucide-react';
 
 interface Props {
@@ -41,7 +45,10 @@ interface Props {
   highlightActionVerbs?: boolean;
   documentPages?: string[];
   showVariantExplanation?: boolean;
+  teacherKeyMode?: boolean;
   onApplyVariant?: (exerciseId: string, updated: Exercise) => void;
+  onOpenCropModal?: (exercise: Exercise) => void;
+  onFocusInClassroom?: (index: number) => void;
   onEdit?: (exercise: Exercise) => void;
   onDelete?: (id: string) => void;
   onMoveUp?: (index: number) => void;
@@ -61,7 +68,10 @@ export const ExerciseRenderer: React.FC<Props> = ({
   highlightActionVerbs = true,
   documentPages = [],
   showVariantExplanation = false,
+  teacherKeyMode = false,
   onApplyVariant,
+  onOpenCropModal,
+  onFocusInClassroom,
   onEdit,
   onDelete,
   onMoveUp,
@@ -71,16 +81,9 @@ export const ExerciseRenderer: React.FC<Props> = ({
 }) => {
   const [localShowExplanation, setLocalShowExplanation] = useState(false);
   const variants = getVariantsForExercise(exercise);
+  const solutionInfo = getExerciseSolutionInfo(exercise);
 
-  const isVariantActive = (v: ExerciseVariantOption): boolean => {
-    if (exercise.type !== v.targetType) return false;
-    if ((exercise.visualDiagram || 'none') !== (v.visualDiagram || 'none')) return false;
-    if (v.id === 'q3-var-a') return Boolean(exercise.content.sideBySideLegendAndTable);
-    if (v.id === 'q3-var-b') return Boolean(exercise.content.answerCards?.length && !exercise.content.structuredTable);
-    return true;
-  };
-
-  const activeVariant = variants.find((v) => isVariantActive(v)) || variants[0];
+  const activeVariant = variants.find((v) => isVariantActive(exercise, v)) || variants[0];
   const displayExplanation = showVariantExplanation || localShowExplanation;
 
   const fontSizeClass =
@@ -186,10 +189,16 @@ export const ExerciseRenderer: React.FC<Props> = ({
             </span>
           )}
 
-          {/* Cotação do Exercício */}
-          {exercise.points && (
-            <span className="text-xs font-bold px-2 py-0.5 rounded border neuro-surface-box whitespace-nowrap">
-              {exercise.points}
+          {/* Cotação do Exercício (Automática no Modo Guia do Professor ou Personalizada) */}
+          {(teacherKeyMode || exercise.points) && (
+            <span
+              className={`text-xs font-extrabold px-2.5 py-0.5 rounded-md border whitespace-nowrap ${
+                teacherKeyMode
+                  ? 'bg-emerald-100 text-emerald-900 border-emerald-400 print:border-slate-900 print:text-black'
+                  : 'neuro-surface-box'
+              }`}
+            >
+              {exercise.points || solutionInfo.pointsLabel}
             </span>
           )}
         </div>
@@ -298,18 +307,43 @@ export const ExerciseRenderer: React.FC<Props> = ({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setLocalShowExplanation(!localShowExplanation)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                displayExplanation
-                  ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <BookOpen className="w-3 h-3" />
-              <span>{displayExplanation ? 'Ocultar Explicação do Layout' : 'Explicação deste Layout'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {content.figureCrop && onOpenCropModal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCropModal(exercise)}
+                  className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Crop className="w-3 h-3 text-amber-700" />
+                  <span>Recortar Figura PDF</span>
+                </button>
+              )}
+
+              {onFocusInClassroom && (
+                <button
+                  type="button"
+                  onClick={() => onFocusInClassroom(index)}
+                  title="Projetar apenas este exercício em ecrã inteiro no Quadro Interativo (Foco PHDA)"
+                  className="px-2.5 py-1 rounded-md text-[11px] font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Monitor className="w-3 h-3 text-indigo-700" />
+                  <span>Quadro / Foco</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setLocalShowExplanation(!localShowExplanation)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  displayExplanation
+                    ? 'border-[#1E3A8A] bg-blue-50 text-[#1E3A8A]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>{displayExplanation ? 'Ocultar Explicação do Layout' : 'Explicação deste Layout'}</span>
+              </button>
+            </div>
           </div>
 
           {displayExplanation && activeVariant && (
@@ -366,6 +400,9 @@ export const ExerciseRenderer: React.FC<Props> = ({
             figureCrop={content.figureCrop}
             documentPages={documentPages}
             alt={safeTitle}
+            onRequestInteractiveCrop={
+              onOpenCropModal ? () => onOpenCropModal(exercise) : undefined
+            }
           />
         </div>
       )}
@@ -407,6 +444,9 @@ export const ExerciseRenderer: React.FC<Props> = ({
             exercise={exercise}
             fontSizeClass={fontSizeClass}
             documentPages={documentPages}
+            onRequestInteractiveCrop={
+              onOpenCropModal ? () => onOpenCropModal(exercise) : undefined
+            }
           />
         )}
         {exercise.type === 'word_discrimination' && (
@@ -419,6 +459,27 @@ export const ExerciseRenderer: React.FC<Props> = ({
           <FreeResponseView exercise={exercise} fontSizeClass={fontSizeClass} />
         )}
       </div>
+
+      {/* Caixa de Solução e Critérios de Correção do Docente (Visível no Modo Guia do Professor e na Impressão desse Guia) */}
+      {teacherKeyMode && (
+        <div className="mt-3.5 p-3.5 rounded-xl bg-emerald-50/95 border-2 border-emerald-600/80 text-xs space-y-1.5 print:bg-white print:border-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-extrabold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5 print:text-black">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 print:text-black" />
+              Solução &amp; Chave de Correção do Professor:
+            </span>
+            <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-[11px] print:bg-slate-900">
+              Cotação: {solutionInfo.pointsLabel}
+            </span>
+          </div>
+          <p className="font-bold text-emerald-950 leading-relaxed print:text-black">
+            {solutionInfo.answerSummary}
+          </p>
+          <p className="text-[11px] text-emerald-800 italic print:text-slate-800">
+            <strong>Critério de Classificação:</strong> {solutionInfo.gradingCriteria}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

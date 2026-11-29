@@ -32,25 +32,41 @@ Este repositório contém a arquitetura completa, contratos TypeScript, motor de
    - Cada bloco de exercício é protegido por `break-inside: avoid; page-break-inside: avoid;`.
    - O estimador `calculatePageBudget()` calcula a altura em milímetros face aos `257mm` úteis de uma página A4 e injeta cabeçalhos de continuação automáticos a partir da Página 2.
 
+5. **Ferramentas Avançadas para o Docente (`docx`, Guia de Correção, Recorte Interativo e Modo Quadro)**:
+   - **Exportação Word Editável (`.docx`)**: Pacote `docx` (`src/utils/docx-exporter.ts`) gera tabelas OpenXML reais, caixas de legenda e margens ISO 838 (19mm).
+   - **Guia de Correção do Professor (`src/utils/teacher-solutions.ts`)**: Interruptor `Aluno ↔ Guia Professor` com soluções completas e cotações (`100 pontos`).
+   - **Recorte Manual Interativo (`src/components/InteractiveFigureCropModal.tsx`)**: Ajuste visual com o rato da caixa `box2d` sobre a página original do PDF.
+   - **Modo Quadro Interativo / Foco PHDA (`src/components/ClassroomFocusModal.tsx`)**: Projeção de 1 exercício de cada vez com Régua de Leitura DUA e revelação passo-a-passo da solução.
+
 ---
 
 ## 📂 2. O que deve estar no Repositório do GitHub?
 
 ```text
 fichacriativa-layout-engine/
+├── README.md                                  # Documentação principal e comandos de execução
 ├── GITHUB_TEACHER_APP_KIT.md                  # Este guia de arquitetura, stack e catálogo de variantes
-├── package.json                               # Scripts de build (Vite + esbuild) e dependências
+├── SKILL.md                                   # Skill para agentes IA com regras gráficas do 1.º Ciclo
+├── package.json                               # Scripts (Vite + esbuild) e dependências (docx, mammoth, @google/genai)
+├── schemas/
+│   └── worksheet.schema.json                  # JSON Schema formal dos 15 tipos de exercícios multimodais
+├── prompts/
+│   └── multimodal-layout-extractor.md         # System Prompt para Gemini Vision (Tabelas + box2d)
 ├── server.ts                                  # API Express + Ghostscript PDF-to-PNG + Gemini Multimodal
 ├── src/
 │   ├── types/
 │   │   └── worksheet.ts                       # Contrato TypeScript (15 ExerciseTypes + FigureCropData + DUA)
 │   ├── utils/
 │   │   ├── layout-variants-catalog.ts         # Catálogo de 3 Variantes por Exercício + Explicação Pedagógica
+│   │   ├── teacher-solutions.ts               # Soluções oficiais, cotações (100 pts) e critérios do docente
+│   │   ├── docx-exporter.ts                   # Gerador de ficheiros Microsoft Word (.docx) editáveis
 │   │   ├── pt-curriculum.ts                   # Fichas de referência (incluindo EM_Casa.pdf 4.º Ano completa)
 │   │   ├── parser.ts                          # Normalizador determinístico + Parser de Tabelas Markdown
 │   │   ├── neuro-palettes.ts                  # 6 Paletas Neuro-Acolhedoras (Creme Aveia, Sálvia Zen, etc.)
 │   │   └── print-helpers.ts                   # Cálculo de orçamento A4 (257mm) e anti-orfandade
 │   └── components/
+│       ├── InteractiveFigureCropModal.tsx     # Ajuste Manual da Caixa de Recorte sobre o PDF
+│       ├── ClassroomFocusModal.tsx            # Modo Quadro Interativo / Foco de Aula (PHDA)
 │       ├── GitHubVariantsStudioModal.tsx      # Estúdio Interativo de Variantes & Exportação GitHub
 │       ├── NeuroPalettePanel.tsx              # Seletor de Paletas Neuro-Acolhedoras
 │       ├── WorksheetPreview.tsx               # Folha A4 (210x297mm) com Margem de Furação (19mm)

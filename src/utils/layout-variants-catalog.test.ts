@@ -68,7 +68,7 @@ test('Questão 4 (Epiglote/Faringe) preserves figureCrop across all 3 layout var
 
 test('GLOBAL_WORKSHEET_PRESETS and generateGitHubRepoMarkdown export valid GitHub architecture documentation', () => {
   assert.equal(GLOBAL_WORKSHEET_PRESETS.length, 3);
-  assert.ok(GITHUB_REPO_ARCHITECTURE.length >= 5);
+  assert.ok(GITHUB_REPO_ARCHITECTURE.length >= 7);
 
   const emCasa = STARTER_TEMPLATES.sistemas_corpo_humano_4ano;
   const markdown = generateGitHubRepoMarkdown(emCasa.exercises);
@@ -76,5 +76,38 @@ test('GLOBAL_WORKSHEET_PRESETS and generateGitHubRepoMarkdown export valid GitHu
   assert.ok(markdown.includes('Variante A'));
   assert.ok(markdown.includes('Variante B'));
   assert.ok(markdown.includes('Variante C'));
-  assert.ok(markdown.includes('schemas/'));
+  assert.ok(markdown.includes('docx-exporter.ts'));
 });
+
+test('getExerciseSolutionInfo provides complete teacher correction keys totaling 100 points across EM_Casa.pdf', async () => {
+  const { getExerciseSolutionInfo } = await import('./teacher-solutions');
+  const emCasa = STARTER_TEMPLATES.sistemas_corpo_humano_4ano;
+
+  let totalPoints = 0;
+  for (const exercise of emCasa.exercises) {
+    const info = getExerciseSolutionInfo(exercise);
+    assert.ok(info.points > 0, `Expected positive points for ${exercise.number}`);
+    assert.ok(info.answerSummary.length > 10, `Expected solution summary for ${exercise.number}`);
+    assert.ok(info.gradingCriteria.length > 10, `Expected grading criteria for ${exercise.number}`);
+    totalPoints += info.points;
+  }
+  assert.equal(totalPoints, 100, 'Total worksheet points across all 9 blocks should sum to 100');
+});
+
+test('buildWorksheetDocxBuffer generates a valid OpenXML .docx binary buffer for both Student and Teacher Key modes', async () => {
+  const { buildWorksheetDocxBuffer } = await import('./docx-exporter');
+  const emCasa = STARTER_TEMPLATES.sistemas_corpo_humano_4ano;
+
+  const studentBuffer = await buildWorksheetDocxBuffer(emCasa, false);
+  assert.ok(studentBuffer.byteLength > 2000, 'Student .docx buffer should be non-empty');
+  // PK zip magic header (0x50, 0x4B)
+  assert.equal(studentBuffer[0], 0x50);
+  assert.equal(studentBuffer[1], 0x4b);
+
+  const teacherBuffer = await buildWorksheetDocxBuffer(emCasa, true);
+  assert.ok(
+    teacherBuffer.byteLength > studentBuffer.byteLength,
+    'Teacher Key .docx buffer should include additional solution paragraphs'
+  );
+});
+

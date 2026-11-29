@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { WorksheetConfig, Exercise, ExerciseType, VisualDiagramType } from './types/worksheet';
+import {
+  WorksheetConfig,
+  Exercise,
+  ExerciseType,
+  VisualDiagramType,
+  FigureCropData
+} from './types/worksheet';
 import { STARTER_TEMPLATES } from './utils/pt-curriculum';
 import { normalizeExercises, computeMultimodalSummary } from './utils/parser';
 import { PrintBudgetBar } from './components/PrintBudgetBar';
@@ -7,7 +13,10 @@ import { SidebarEditor } from './components/SidebarEditor';
 import { WorksheetPreview } from './components/WorksheetPreview';
 import { ExerciseEditorModal } from './components/ExerciseEditorModal';
 import { GitHubVariantsStudioModal } from './components/GitHubVariantsStudioModal';
+import { InteractiveFigureCropModal } from './components/InteractiveFigureCropModal';
+import { ClassroomFocusModal } from './components/ClassroomFocusModal';
 import { getVariantsForExercise } from './utils/layout-variants-catalog';
+import { exportWorksheetToDocx } from './utils/docx-exporter';
 import { PanelLeftOpen, RotateCcw } from 'lucide-react';
 
 const STORAGE_KEY = 'fichacriativa_layout_state_v4';
@@ -93,6 +102,9 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isGitHubStudioOpen, setIsGitHubStudioOpen] = useState(false);
   const [showVariantExplanation, setShowVariantExplanation] = useState(true);
+  const [teacherKeyMode, setTeacherKeyMode] = useState(false);
+  const [croppingExercise, setCroppingExercise] = useState<Exercise | null>(null);
+  const [classroomFocusIndex, setClassroomFocusIndex] = useState<number | null>(null);
 
   useEffect(() => {
     try {

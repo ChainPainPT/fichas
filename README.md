@@ -33,15 +33,35 @@
 4. **Paginação A4 Anti-Corte (`src/utils/print-helpers.ts` + `@media print`)**:
    - Orçamento determinístico de página (`257mm` úteis por folha A4) com blindagem CSS (`break-inside: avoid; page-break-inside: avoid;`) e margem de furação esquerda de `19mm` (Norma ISO 838 para arquivamento em dossier).
 
+5. **Ajuste Manual da Caixa de Recorte sobre o PDF (`src/components/InteractiveFigureCropModal.tsx`)**:
+   - Permite ao docente desenhar com o rato ou ajustar milimetricamente os sliders `[ymin, xmin, ymax, xmax]` (`0..1000`) sobre a página original do PDF, com pré-visualização `<canvas>` em tempo real.
+
+6. **Interruptor "Versão do Aluno ↔ Guia de Correção do Professor" (`src/utils/teacher-solutions.ts`)**:
+   - Alterna instantaneamente entre a ficha limpa para o aluno e o **Guia de Correção do Professor** com respostas esperadas, distribuição de cotações (`100 pontos / 100%`) e critérios de classificação oficial.
+
+7. **Exportação Direta para Word Editável (`.docx` OpenXML) (`src/utils/docx-exporter.ts`)**:
+   - Utiliza a dependência `docx` (`package.json`) para gerar e descarregar um ficheiro Microsoft Word `.docx` estruturado com tabelas editáveis, caixas de códigos e margem de furação ISO 838 (tanto na versão Aluno como no Guia do Professor).
+
+8. **Modo "Quadro Interativo / Foco de Aula (PHDA)" (`src/components/ClassroomFocusModal.tsx`)**:
+   - Projeta 1 exercício de cada vez em ecrã inteiro para o quadro da sala de aula, com **Régua de Leitura DUA** que acompanha o rato, ampliação tipográfica, troca de variantes A/B/C ao vivo e botão para revelar a correção passo-a-passo à turma.
+
 ---
 
-## 📂 Estrutura do Repositório GitHub
+## 📂 Estrutura do Repositório GitHub & Dependências (`package.json`)
+
+- **Dependências Principais (`package.json`)**:
+  - `docx`: Geração nativa de documentos Microsoft Word `.docx` (OpenXML) com tabelas e estilos.
+  - `mammoth`: Leitura e extração de texto/estrutura de documentos `.docx` enviados pelo docente.
+  - `@google/genai`: Extração multimodal estruturada (Tabelas + `box2d` de ilustrações de PDFs).
+  - `express` & `multer`: Backend de upload e rasterização de PDFs via Ghostscript (`/usr/bin/gs`).
+  - `react`, `lucide-react`, `tailwindcss`: Interface editorial A4 e componentes visuais DUA.
 
 ```text
 fichacriativa-layout-engine/
 ├── README.md                                  # Visão geral, instalação e arquitetura
 ├── GITHUB_TEACHER_APP_KIT.md                  # Guia detalhado de stack e catálogo de variantes DUA
 ├── SKILL.md                                   # Skill para Agentes IA (Claude Code / Cursor / AI Studio)
+├── package.json                               # Scripts e dependências (docx, mammoth, @google/genai, etc.)
 ├── schemas/
 │   └── worksheet.schema.json                  # JSON Schema estrito do documento multimodal (15 ExerciseTypes)
 ├── prompts/
@@ -52,11 +72,15 @@ fichacriativa-layout-engine/
 │   │   └── worksheet.ts                       # Interfaces TypeScript (Exercise, FigureCropData, NeuroPaletteId)
 │   ├── utils/
 │   │   ├── layout-variants-catalog.ts         # Motor de Variantes A/B/C por exercício + Presets Globais
+│   │   ├── teacher-solutions.ts               # Guia de Correção do Professor (100 pontos + Critérios)
+│   │   ├── docx-exporter.ts                   # Exportador Microsoft Word Editável (.docx OpenXML)
 │   │   ├── pt-curriculum.ts                   # Fichas de referência (incluindo EM_Casa.pdf 4.º Ano completa)
 │   │   ├── parser.ts                          # Normalizador determinístico + Parser de Tabelas Markdown
 │   │   ├── neuro-palettes.ts                  # 6 Paletas Neuro-Acolhedoras (CSS Custom Properties)
 │   │   └── print-helpers.ts                   # Cálculo de orçamento A4 (257mm) e anti-orfandade
 │   └── components/
+│       ├── InteractiveFigureCropModal.tsx     # Ajuste Manual de Recorte de Ilustrações sobre o PDF
+│       ├── ClassroomFocusModal.tsx            # Modo Quadro Interativo / Foco de Aula (PHDA)
 │       ├── GitHubVariantsStudioModal.tsx      # Estúdio Interativo de Variantes & Exportação GitHub
 │       ├── NeuroPalettePanel.tsx              # Painel de Paletas Neuro-Acolhedoras
 │       ├── WorksheetPreview.tsx               # Folha A4 (210×297mm) com Margem de Furação (19mm)

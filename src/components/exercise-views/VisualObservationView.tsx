@@ -6,6 +6,7 @@ interface Props {
   exercise: Exercise;
   fontSizeClass: string;
   documentPages?: string[];
+  onRequestInteractiveCrop?: () => void;
 }
 
 /**
@@ -16,7 +17,8 @@ interface Props {
 export const VisualObservationView: React.FC<Props> = ({
   exercise,
   fontSizeClass,
-  documentPages = []
+  documentPages = [],
+  onRequestInteractiveCrop
 }) => {
   const content = exercise?.content || {};
   const linesCount = Number(content.responseLinesCount) || 3;
@@ -38,6 +40,7 @@ export const VisualObservationView: React.FC<Props> = ({
             figureCrop={content.figureCrop}
             documentPages={documentPages}
             alt={exercise.title}
+            onRequestInteractiveCrop={onRequestInteractiveCrop}
           />
         </div>
 
