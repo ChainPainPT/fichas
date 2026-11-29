@@ -456,13 +456,28 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    process.env.DISABLE_HMR = 'true';
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
         watch: null
       },
+      plugins: [
+        {
+          name: 'disable-vite-client-ws',
+          transform(code, id) {
+            if (id.includes('client/client.mjs')) {
+              return code
+                .replace('console.debug("[vite] connecting...");', '')
+                .replace('transport.connect(createHMRHandler(handleMessage));', '')
+                .replace('setupForwardConsoleHandler(transport, forwardConsole);', '');
+            }
+          }
+        }
+      ],
       appType: 'spa',
     });
     app.use(vite.middlewares);
