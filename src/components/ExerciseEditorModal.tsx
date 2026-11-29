@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Exercise, ExerciseType, VisualDiagramType } from '../types/worksheet';
 import { DIAGRAM_OPTIONS } from './svg-diagrams/PedagogicalSvgDiagrams';
-import { X, Check } from 'lucide-react';
+import { getVariantsForExercise, isVariantActive } from '../utils/layout-variants-catalog';
+import { X, Check, Layers, Sparkles } from 'lucide-react';
 
 interface Props {
   exercise: Exercise | null;
@@ -28,6 +29,10 @@ export const ExerciseEditorModal: React.FC<Props> = ({
   }, [exercise]);
 
   if (!isOpen || !exercise || !formData) return null;
+
+  const availableVariants = getVariantsForExercise(formData);
+  const activeVariant =
+    availableVariants.find((v) => isVariantActive(formData, v)) || availableVariants[0];
 
   const exerciseTypes: { id: ExerciseType; label: string }[] = [
     { id: 'table_activity', label: '📊 Tabela Estruturada + Legenda / Caixa de Respostas' },
@@ -62,7 +67,7 @@ export const ExerciseEditorModal: React.FC<Props> = ({
               Ajustar Layout do Bloco {formData.groupLabel || formData.number}
             </h2>
             <p className="text-xs text-slate-500">
-              Configura o componente visual, tabela, recorte de imagem, esquema SVG e quebra de página
+              Alterna entre as 3 Variantes Pedagógicas DUA ou personaliza o componente visual, tabela e esquema SVG
             </p>
           </div>
           <button
@@ -76,6 +81,53 @@ export const ExerciseEditorModal: React.FC<Props> = ({
 
         {/* Modal Form */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-4 text-sm">
+          {/* Seletor Rápido das 3 Variantes Pedagógicas DUA com Explicação */}
+          <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                Variantes de Layout DUA para este Exercício (1-Clique):
+              </span>
+              <span className="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200">
+                {activeVariant.recommendedFor}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {availableVariants.map((variant) => {
+                const active = activeVariant.id === variant.id;
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    onClick={() => setFormData(variant.applyToExercise(formData))}
+                    className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                        : 'bg-white text-slate-700 border-indigo-200 hover:bg-indigo-100/60'
+                    }`}
+                  >
+                    <div className="text-[11px] font-extrabold leading-tight">
+                      {variant.badge}
+                    </div>
+                    <div
+                      className={`text-[10px] mt-1 line-clamp-2 ${
+                        active ? 'text-indigo-100' : 'text-slate-500'
+                      }`}
+                    >
+                      {variant.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="text-xs text-slate-700 bg-white/90 p-2.5 rounded-lg border border-indigo-100 leading-relaxed">
+              <strong className="text-indigo-900">Explicação Pedagógica & Gráfica:</strong>{' '}
+              {activeVariant.pedagogicalReason}
+            </div>
+          </div>
+
           {/* Tipo de Componente Visual e Esquema SVG */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -182,6 +234,21 @@ export const ExerciseEditorModal: React.FC<Props> = ({
                 })
               }
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+            />
+          </div>
+
+          {/* Pista Pedagógica DUA Opcional */}
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+              Pista de Apoio DUA / Lembrete Pedagógico (opcional):
+            </label>
+            <input
+              type="text"
+              value={formData.duaHint || ''}
+              onChange={(e) => setFormData({ ...formData, duaHint: e.target.value || undefined })}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
+              placeholder="Ex: Pista DUA: Consulta a legenda à esquerda linha a linha antes de preencheres."
             />
           </div>
 

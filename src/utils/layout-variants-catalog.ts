@@ -21,6 +21,19 @@ export interface GitHubRepoModuleSpec {
 }
 
 /**
+ * Verifica se uma determinada variante de layout está atualmente ativa num exercício.
+ */
+export function isVariantActive(exercise: Exercise, v: ExerciseVariantOption): boolean {
+  if (exercise.type !== v.targetType) return false;
+  if ((exercise.visualDiagram || 'none') !== (v.visualDiagram || 'none')) return false;
+  if (v.id === 'q3-var-a') return Boolean(exercise.content.sideBySideLegendAndTable);
+  if (v.id === 'q3-var-b') {
+    return Boolean(exercise.content.answerCards?.length && !exercise.content.structuredTable);
+  }
+  return true;
+}
+
+/**
  * Gera 3 variantes de layout pedagógico (com explicação técnica, regras DUA e adaptação
  * automática dos dados) para qualquer exercício da ficha, mantendo 100% do conteúdo original.
  */

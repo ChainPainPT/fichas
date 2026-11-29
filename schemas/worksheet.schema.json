@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fichacriativa.pt/schemas/worksheet.schema.json",
+  "title": "FichaCriativa1CicloMultimodalSchema",
+  "description": "Contrato JSON universal para extração multimodal e formatação DUA de fichas e testes do 1.º Ciclo do Ensino Básico em Portugal (100% fidelidade ao documento original do professor).",
+  "type": "object",
+  "required": ["fullTranscript", "exercises"],
+  "properties": {
+    "detectedTitle": {
+      "type": "string",
+      "description": "Título principal detetado no documento original do docente."
+    },
+    "detectedSubtitle": {
+      "type": "string",
+      "description": "Subtítulo, domínio curricular ou instruções iniciais do documento."
+    },
+    "fullTranscript": {
+      "type": "string",
+      "description": "Transcrição completa do documento (incluindo tabelas em formato Markdown) para auditoria de fidelidade 100%."
+    },
+    "exercises": {
+      "type": "array",
+      "description": "Lista ordenada de blocos de exercícios extraídos do documento sem omitir nenhuma questão ou grupo.",
+      "items": {
+        "type": "object",
+        "required": ["number", "type", "title", "content"],
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Número ou código da questão (ex.: '1.', '2.', 'I.', 'II.')."
+          },
+          "groupLabel": {
+            "type": "string",
+            "description": "Etiqueta de grupo opcional (ex.: 'GRUPO I', 'GRUPO II', 'Super Desafio')."
+          },
+          "domainTag": {
+            "type": "string",
+            "description": "Domínio ou tema curricular (ex.: 'Sistemas do Corpo Humano', 'Causa e Efeito')."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "table_activity",
+              "visual_observation",
+              "word_discrimination",
+              "code_matching",
+              "multiple_choice",
+              "fill_blank",
+              "matching",
+              "true_false",
+              "text_comprehension",
+              "math_problem",
+              "math_calculation",
+              "calligraphy",
+              "drawing_creative",
+              "free_response"
+            ]
+          },
+          "visualDiagram": {
+            "type": "string",
+            "enum": [
+              "none",
+              "bar_model_part_whole",
+              "bar_model_comparison",
+              "number_line",
+              "base_ten_blocks",
+              "fraction_bars",
+              "thinking_map_bubble",
+              "thinking_map_flow",
+              "thinking_map_tree",
+              "place_value_grid"
+            ],
+            "default": "none"
+          },
+          "title": {
+            "type": "string",
+            "description": "Enunciado principal ou título do exercício (100% fiel ao original)."
+          },
+          "duaHint": {
+            "type": "string",
+            "description": "Pista pedagógica DUA ou lembrete de apoio incluído no exercício."
+          },
+          "forcePageBreakBefore": {
+            "type": "boolean",
+            "default": false
+          },
+          "content": {
+            "type": "object",
+            "properties": {
+              "contextText": {
+                "type": "string",
+                "description": "Narrativa ou situação-problema que antecede a pergunta."
+              },
+              "question": {
+                "type": "string",
+                "description": "Pergunta específica dentro de um exercício de escolha múltipla."
+              },
+              "options": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Opções de escolha múltipla (sem prefixo A/B/C/D duplicado)."
+              },
+              "legendBox": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["heading", "items"],
+                      "properties": {
+                        "heading": { "type": "string" },
+                        "items": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "badges": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              },
+              "structuredTable": {
+                "type": "object",
+                "required": ["headers", "rows"],
+                "properties": {
+                  "caption": { "type": "string" },
+                  "headers": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              },
+              "sideBySideLegendAndTable": {
+                "type": "boolean",
+                "default": false
+              },
+              "answerCards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["title", "fields"],
+                  "properties": {
+                    "title": { "type": "string" },
+                    "fields": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              },
+              "figureCrop": {
+                "type": "object",
+                "required": ["pageIndex", "box2d"],
+                "properties": {
+                  "pageIndex": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Índice 0-based da página do PDF onde está a ilustração."
+                  },
+                  "box2d": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "description": "Coordenadas normalizadas [ymin, xmin, ymax, xmax] de 0 a 1000 para recorte Canvas 2D."
+                  },
+                  "caption": { "type": "string" },
+                  "labels": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              },
+              "wordBank": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "sentencesWithBlanks": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "discriminationSentences": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Frases contendo pares [opção1 / opção2] para o aluno riscar a incorreta."
+              },
+              "codeMatching": {
+                "type": "object",
+                "required": ["legendCodes", "items"],
+                "properties": {
+                  "legendCodes": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              },
+              "matchingPairs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["left", "right"],
+                  "properties": {
+                    "left": { "type": "string" },
+                    "right": { "type": "string" }
+                  }
+                }
+              },
+              "statements": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "questionPrompt": { "type": "string" },
+              "scaffoldPrompt": { "type": "string" },
+              "responseLinesCount": { "type": "integer", "minimum": 1, "maximum": 12 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
