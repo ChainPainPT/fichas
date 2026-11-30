@@ -1,6 +1,9 @@
 node_modules/
 build/
 dist/
+dist-standalone/
+FichaCriativa_1Ciclo.html
+Iniciar_Fichas.bat
 coverage/
 .playwright-cli/
 server.js

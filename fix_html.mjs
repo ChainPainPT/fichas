@@ -1,6 +1,21 @@
 import fs from 'fs';
+import path from 'path';
 
 let html = fs.readFileSync('dist-standalone/index.html', 'utf8');
+
+// 0. Embutir imagens de livros/exemplos A4 (/assets/aistudio/*.png) em Base64 para funcionamento 100% autónomo offline (file://)
+const aistudioAssetDirs = ['public/assets/aistudio', 'dist-standalone/assets/aistudio'];
+for (const dir of aistudioAssetDirs) {
+  if (!fs.existsSync(dir)) continue;
+  for (const file of fs.readdirSync(dir)) {
+    if (!/\.(png|jpe?g|webp)$/i.test(file)) continue;
+    const assetUrl = `/assets/aistudio/${file}`;
+    if (!html.includes(assetUrl)) continue;
+    const ext = path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg');
+    const b64 = fs.readFileSync(path.join(dir, file)).toString('base64');
+    html = html.split(assetUrl).join(`data:image/${ext};base64,${b64}`);
+  }
+}
 
 // 1. Remove modulepreload links
 html = html.replace(/<link\s+rel=["']modulepreload["'][^>]*>/gi, '');
