@@ -180,8 +180,23 @@
 @media print {
   @page {
     size: A4 portrait;
-    /* Margens assimétricas para furação de dossiê (19mm esquerda, 15mm direita, 13mm sup/inf) */
-    margin: 13mm 15mm 13mm 19mm;
+    /* Margens assimétricas para furação de dossiê (19mm esquerda, 15mm direita, 13mm sup, 16mm inf p/ rodapé) */
+    margin: 13mm 15mm 16mm 19mm;
+    @bottom-center {
+      content: "Página " counter(page) " / " counter(pages);
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 8.5pt;
+      color: #475569;
+    }
+  }
+
+  svg.pedagogo-map-svg,
+  svg[data-tool^="mapa_"],
+  .visual-figure img,
+  .visual-figure svg {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
   }
 
   html, body, #root, .min-h-screen, #a4-preview-scroll-container {

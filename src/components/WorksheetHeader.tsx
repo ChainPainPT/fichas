@@ -1,5 +1,6 @@
 import React from 'react';
 import { WorksheetConfig } from '../types/worksheet';
+import { getCurrentPortugueseSchoolPeriod } from '../utils/a4-space-balancer';
 
 interface Props {
   config: WorksheetConfig;
@@ -33,10 +34,26 @@ export const WorksheetHeader: React.FC<Props> = ({ config, onUpdateConfig, isEdi
     showNumber: true
   };
 
-  const cleanTermText = (val?: string) =>
-    (val || 'Ano Letivo 2025/2026')
-      .replace(/^(?:\s*1\.º\s*Ciclo\s*do\s*Ensino\s*Básico\s*[•·\-–—|]\s*)+/i, '')
-      .trim() || 'Ano Letivo 2025/2026';
+  const cleanTermText = (val?: string) => {
+    const now = new Date();
+    const fallbackYear =
+      now.getMonth() >= 8
+        ? `${now.getFullYear()}/${now.getFullYear() + 1}`
+        : `${now.getFullYear() - 1}/${now.getFullYear()}`;
+    const base =
+      (val || `Ano Letivo ${fallbackYear}`)
+        .replace(/^(?:\s*1\.º\s*Ciclo\s*do\s*Ensino\s*Básico\s*[•·\-–—|]\s*)+/i, '')
+        .trim() || `Ano Letivo ${fallbackYear}`;
+    if (/(?:per[ií]odo|semestre)/i.test(base)) return base;
+    return `${base} · ${getCurrentPortugueseSchoolPeriod(now)}`;
+  };
+
+  const isGrade1 = /^1(?:\.?º|\s|$)/i.test((grade || '').trim());
+  const isQuestaoAula = /quest[ãa]o\s+de\s+aula/i.test(`${title || ''} ${subtitle || ''}`);
+  const nomeLabel = isGrade1 ? 'NOME:' : 'Nome:';
+  const numeroLabel = isGrade1 ? 'N.º:' : 'N.º:';
+  const turmaLabel = isGrade1 ? 'TURMA:' : 'Turma:';
+  const dataLabel = isGrade1 ? 'DATA:' : 'Data:';
 
   return (
     <div className="worksheet-header mb-2.5 space-y-1.5">
@@ -95,30 +112,30 @@ export const WorksheetHeader: React.FC<Props> = ({ config, onUpdateConfig, isEdi
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-0.5">
                 {fields.showName && (
                   <div className="flex-1 flex items-baseline gap-1.5 min-w-[220px]">
-                    <span className="font-bold">Nome:</span>
-                    <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 print-ink-line" />
+                    <span className="font-bold">{nomeLabel}</span>
+                    <div className={`flex-1 border-b-[1.5px] border-slate-600 ${isGrade1 ? 'h-5' : 'h-4'} print-ink-line`} />
                   </div>
                 )}
 
                 {fields.showNumber && (
                   <div className="flex items-baseline gap-1">
-                    <span className="font-bold">N.º:</span>
-                    <span className="inline-block w-8 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                    <span className="font-bold">{numeroLabel}</span>
+                    <span className={`inline-block w-8 border-[1.5px] border-slate-600 rounded-xs ${isGrade1 ? 'h-5' : 'h-4'} bg-white`} />
                   </div>
                 )}
 
                 {fields.showGradeTurma && (
                   <div className="flex items-baseline gap-1">
-                    <span className="font-bold">Turma:</span>
-                    <span className="inline-block w-12 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                    <span className="font-bold">{turmaLabel}</span>
+                    <span className={`inline-block w-12 border-[1.5px] border-slate-600 rounded-xs ${isGrade1 ? 'h-5' : 'h-4'} bg-white`} />
                   </div>
                 )}
 
                 {fields.showDate && (
                   <div className="flex items-baseline gap-1 min-w-[130px]">
-                    <span className="font-bold">Data:</span>
-                    <div className="border-b-[1.5px] border-slate-600 h-4 px-2 text-center font-normal text-slate-600 text-[11px]">
-                      ____ / ____ / 2026
+                    <span className="font-bold">{dataLabel}</span>
+                    <div className={`border-b-[1.5px] border-slate-600 ${isGrade1 ? 'h-5' : 'h-4'} px-2 text-center font-normal text-slate-600 text-[11px]`}>
+                      ____ / ____ / 202___
                     </div>
                   </div>
                 )}
@@ -128,31 +145,31 @@ export const WorksheetHeader: React.FC<Props> = ({ config, onUpdateConfig, isEdi
               <>
                 {fields.showName && (
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-bold">Nome:</span>
-                    <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 print-ink-line" />
+                    <span className="font-bold">{nomeLabel}</span>
+                    <div className={`flex-1 border-b-[1.5px] border-slate-600 ${isGrade1 ? 'h-5' : 'h-4'} print-ink-line`} />
                   </div>
                 )}
 
                 <div className="flex flex-wrap items-baseline justify-between gap-2 pt-0.5">
                   {fields.showNumber && (
                     <div className="flex items-baseline gap-1">
-                      <span className="font-bold">N.º:</span>
-                      <span className="inline-block w-8 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                      <span className="font-bold">{numeroLabel}</span>
+                      <span className={`inline-block w-8 border-[1.5px] border-slate-600 rounded-xs ${isGrade1 ? 'h-5' : 'h-4'} bg-white`} />
                     </div>
                   )}
 
                   {fields.showGradeTurma && (
                     <div className="flex items-baseline gap-1">
-                      <span className="font-bold">Turma:</span>
-                      <span className="inline-block w-12 border-[1.5px] border-slate-600 rounded-xs h-4 bg-white" />
+                      <span className="font-bold">{turmaLabel}</span>
+                      <span className={`inline-block w-12 border-[1.5px] border-slate-600 rounded-xs ${isGrade1 ? 'h-5' : 'h-4'} bg-white`} />
                     </div>
                   )}
 
                   {fields.showDate && (
                     <div className="flex items-baseline gap-1 flex-1 min-w-[120px]">
-                      <span className="font-bold">Data:</span>
-                      <div className="flex-1 border-b-[1.5px] border-slate-600 h-4 text-center font-normal text-slate-600 text-[11px]">
-                        ____ / ____ / 2026
+                      <span className="font-bold">{dataLabel}</span>
+                      <div className={`flex-1 border-b-[1.5px] border-slate-600 ${isGrade1 ? 'h-5' : 'h-4'} text-center font-normal text-slate-600 text-[11px]`}>
+                        ____ / ____ / 202___
                       </div>
                     </div>
                   )}
@@ -172,6 +189,13 @@ export const WorksheetHeader: React.FC<Props> = ({ config, onUpdateConfig, isEdi
                         <div className="flex-1 border-b-[1.5px] border-slate-600 h-3.5 print-ink-line" />
                       </div>
                     )}
+                  </div>
+                )}
+
+                {evaluationMode !== 'none' && !isQuestaoAula && (
+                  <div className="flex items-baseline gap-1.5 pt-0.5 text-[11px]">
+                    <span className="font-bold whitespace-nowrap">Observações:</span>
+                    <div className="flex-1 border-b-[1.5px] border-slate-600 h-3.5 print-ink-line" />
                   </div>
                 )}
               </>

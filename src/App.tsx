@@ -28,6 +28,7 @@ import { InteractiveFigureCropModal } from './components/InteractiveFigureCropMo
 import { ClassroomFocusModal } from './components/ClassroomFocusModal';
 import { getVariantsForExercise } from './utils/layout-variants-catalog';
 import { exportWorksheetToDocx } from './utils/docx-exporter';
+import { applyLiveA4BalanceBeforePrint } from './utils/a4-space-balancer';
 import { PanelLeftOpen, RotateCcw } from 'lucide-react';
 
 const STORAGE_KEY = 'fichacriativa_layout_state_v6';
@@ -395,8 +396,42 @@ export default function App() {
     }));
   };
 
+  useEffect(() => {
+    let restoreFn: (() => void) | null = null;
+    const onBeforePrint = () => {
+      if (restoreFn) restoreFn();
+      const target = document.getElementById('worksheet-printable-area');
+      restoreFn = applyLiveA4BalanceBeforePrint(target, {
+        disabled: config?.spacingDensity === 'compact',
+      });
+    };
+    const onAfterPrint = () => {
+      if (restoreFn) {
+        restoreFn();
+        restoreFn = null;
+      }
+    };
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+      onAfterPrint();
+    };
+  }, [config?.spacingDensity]);
+
   const handlePrint = () => {
+    const target = document.getElementById('worksheet-printable-area');
+    const restore = applyLiveA4BalanceBeforePrint(target, {
+      disabled: config?.spacingDensity === 'compact',
+    });
+    const cleanup = () => {
+      restore();
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
     window.print();
+    setTimeout(cleanup, 1500);
   };
 
   const handleResetToSafeState = () => {
