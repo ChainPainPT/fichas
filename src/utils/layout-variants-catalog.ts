@@ -389,7 +389,7 @@ export function getVariantsForExercise(exercise: Exercise): ExerciseVariantOptio
             sentencesWithBlanks: base.content.sentencesWithBlanks?.length
               ? base.content.sentencesWithBlanks
               : [
-                  'a) O Francisco Luz e os colegas da Turma 41 aprenderam na aula que os _______ são dois órgãos em forma de feijão que filtram o sangue, pertencendo ao Sistema _______.',
+                  'a) O Tomás e os colegas da turma aprenderam na aula que os _______ são dois órgãos em forma de feijão que filtram o sangue, pertencendo ao Sistema _______.',
                   'b) No interior dos pulmões, a troca do ar que respiramos acontece em pequenas bolsas chamadas _______ pulmonares, que fazem parte do Sistema _______.',
                   'c) Depois de mastigarmos bem a comida na hora do lanche, o bolo alimentar chega ao estômago, mistura-se com o suco gástrico e transforma-se numa papa chamada _______.',
                   'd) O órgão muscular que bate sem parar no peito de cada aluno para bombear o sangue chama-se _______ e pertence ao Sistema _______.'
